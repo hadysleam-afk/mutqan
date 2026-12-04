@@ -1295,34 +1295,34 @@ html[dir='rtl'] .quarter__tick em {
   color: #f2e3ba;
   letter-spacing: 0.01em;
 }
-.credit {
-  margin: 14px 0 0;
-  font-size: 11.5px;
-  color: #a8b2aa;
-  letter-spacing: 0.02em;
-}
 
-/* --- ayah of the day on the reader --- */
-.ayah {
-  margin: 4px auto 0;
-  max-width: 760px;
-  padding: 14px 18px 12px;
-  text-align: center;
-  border-block: 1px solid rgba(11, 61, 42, 0.1);
-  background: linear-gradient(180deg, rgba(246, 241, 228, 0.9), rgba(250, 246, 236, 0.5));
-}
-.ayah__text {
-  margin: 0;
-  font-family: 'Amiri Quran', 'Amiri', serif;
-  font-size: clamp(20px, 5.6vw, 26px);
-  line-height: 2;
-  color: var(--green-900);
-}
-.ayah figcaption {
-  margin-block-start: 4px;
+/* --- one quiet line at the bottom: the ayah and his name --- */
+.foot__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.4em;
+  margin: 10px 0 0;
   font-size: 11.5px;
-  color: var(--muted);
-  letter-spacing: 0.02em;
+  color: #93a09a;
+  line-height: 1.9;
+}
+.foot__ayah {
+  font-family: 'Amiri Quran', 'Amiri', serif;
+  font-size: 12.5px;
+  color: #7d8b84;
+}
+.foot__ref {
+  font-size: 11px;
+  color: #a8b2aa;
+}
+.foot__sep {
+  color: #c3ccc6;
+}
+.foot__name {
+  font-size: 11.5px;
+  color: #7d8b84;
 }
 
 /* --- notes on weak pages --- */

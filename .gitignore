@@ -3,3 +3,4 @@ client/dist/
 /data/
 *.log
 .DS_Store
+/client/public/img/

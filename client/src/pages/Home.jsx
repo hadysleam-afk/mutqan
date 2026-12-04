@@ -1,3 +1,4 @@
+import Foot from '../components/Foot.jsx';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Stars from '../components/Stars.jsx';
@@ -254,7 +255,7 @@ export default function Home() {
           <p>
             صور المصحف: مصحف المدينة (٦٠٤ صفحة). تقييمك محفوظ على جهازك ده بس، وبيتنقل بين الأجهزة بالنسخة الاحتياطية.
           </p>
-          <p className="credit">صنع: هادي سليم</p>
+          <Foot />
         </footer>
       </main>
     </div>

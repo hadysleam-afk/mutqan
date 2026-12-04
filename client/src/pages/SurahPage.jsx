@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Stars from '../components/Stars.jsx';
 import PageNotes from '../components/PageNotes.jsx';
 import pageAyahMap from '../data/page-ayahs.json';
-import ayahBanner from '../data/ayah-banner.json';
+import Foot from '../components/Foot.jsx';
 import { hasNote, noteSummary } from '../lib/notes.js';
 import { useStore, lastSurah } from '../store.jsx';
 import { ar, pagesLabel, placeLabel, RATING_LABELS } from '../lib/format.js';
@@ -19,7 +19,7 @@ function PageBlock({ page, rating, note, segments, onRate, onNote, onOpen }) {
         {state !== 'error' ? (
           <img
             key={attempt}
-            src={`/img/${page}${attempt ? `?retry=${attempt}` : ''}`}
+            src={`/img/${page}.svg${attempt ? `?retry=${attempt}` : ''}`}
             alt={`صفحة ${page} من المصحف`}
             loading="lazy"
             decoding="async"
@@ -139,7 +139,7 @@ function Viewer({ page, pages, rating, onRate, onClose, onStep }) {
       </div>
 
       <div className="viewer__stage" ref={stage}>
-        <img src={`/img/${page}`} alt={`صفحة ${page} من المصحف`} style={{ width: `${zoom * 100}%` }} />
+        <img src={`/img/${page}.svg`} alt={`صفحة ${page} من المصحف`} style={{ width: `${zoom * 100}%` }} />
       </div>
 
       <div className="viewer__nav">
@@ -219,11 +219,6 @@ export default function SurahPage() {
         </div>
       </header>
 
-      <figure className="ayah">
-        <p className="ayah__text">{ayahBanner.line}</p>
-        <figcaption>سورة مريم · الآية ١٢</figcaption>
-      </figure>
-
       <main className="reader">
         {pages.map((page) => (
           <PageBlock
@@ -271,6 +266,8 @@ export default function SurahPage() {
           </div>
         </div>
       </div>
+
+      <Foot />
 
       {open ? (
         <Viewer

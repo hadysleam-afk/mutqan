@@ -237,7 +237,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 404, { error: 'مفيش API لكده. تقييماتك على جهازك بس.' });
     }
 
-    const imgMatch = pathname.match(/^\/img\/(\d{1,3})$/);
+    const imgMatch = pathname.match(/^\/img\/(\d{1,3})(?:\.svg)?$/);
     if (pathname.startsWith('/img/') && !imgMatch) {
       return sendJson(res, 404, { error: 'صفحة غير موجودة' });
     }
