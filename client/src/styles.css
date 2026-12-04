@@ -39,6 +39,8 @@
   --gold: #c9a227;
   --gold-soft: #e8d190;
   --star: #d9ae2b;
+  --accent-strong: var(--green-900);
+  --accent: var(--green-700);
   --line: rgba(11, 61, 42, 0.1);
   --shadow-sm: 0 1px 2px rgba(21, 37, 29, 0.06);
   --shadow-md: 0 1px 2px rgba(21, 37, 29, 0.05), 0 10px 24px -16px rgba(21, 37, 29, 0.35);
@@ -112,14 +114,14 @@ a {
   border-radius: 12px;
   display: grid;
   place-items: center;
-  background: linear-gradient(140deg, var(--green-700), var(--green-900));
+  overflow: hidden;
   box-shadow: var(--shadow-sm);
 }
 
-.brand__mark svg {
-  width: 20px;
-  height: 20px;
-  fill: var(--gold-soft);
+.brand__mark img {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .brand__text {
@@ -132,7 +134,7 @@ a {
   font-family: var(--font-quran);
   font-size: 20px;
   line-height: 1.7;
-  color: var(--green-900);
+  color: var(--accent-strong);
 }
 
 .brand__text span {
@@ -144,7 +146,7 @@ a {
   font-size: 11px;
   padding: 5px 10px;
   border-radius: 999px;
-  color: var(--green-700);
+  color: var(--accent);
   background: var(--green-100);
   border: 1px solid rgba(18, 90, 61, 0.14);
   white-space: nowrap;
@@ -299,7 +301,7 @@ a {
   font-size: 21px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--green-900);
+  color: var(--accent-strong);
 }
 
 .stat span {
@@ -338,7 +340,7 @@ a {
 .continue__title {
   font-family: var(--font-quran);
   font-size: 18px;
-  color: var(--green-900);
+  color: var(--accent-strong);
 }
 
 .continue__meta {
@@ -426,13 +428,13 @@ a {
 }
 
 .chip:hover {
-  color: var(--green-700);
+  color: var(--accent);
   border-color: rgba(18, 90, 61, 0.25);
 }
 
 .chip.is-active {
   background: var(--green-900);
-  border-color: var(--green-900);
+  border-color: var(--accent-strong);
   color: #f7f2e4;
 }
 
@@ -507,7 +509,7 @@ a {
   font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--green-900);
+  color: var(--accent-strong);
   background: radial-gradient(circle at 50% 28%, #fffef9 0%, #f2e8cd 100%);
   border: 1.5px solid var(--gold-soft);
   box-shadow: inset 0 0 0 3px #fffdf8;
@@ -524,7 +526,7 @@ a {
   font-family: var(--font-quran);
   font-size: 21px;
   font-weight: 400;
-  color: var(--green-900);
+  color: var(--accent-strong);
   line-height: 1.4;
 }
 
@@ -545,7 +547,7 @@ a {
 
 .rating-note {
   font-size: 11.5px;
-  color: var(--green-700);
+  color: var(--accent);
   white-space: nowrap;
 }
 
@@ -627,7 +629,7 @@ a {
 .legend summary {
   cursor: pointer;
   font-size: 13px;
-  color: var(--green-700);
+  color: var(--accent);
 }
 
 .legend ul {
@@ -688,7 +690,7 @@ a {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: var(--green-700);
+  color: var(--accent);
   padding: 6px 12px;
   border-radius: 999px;
   background: rgba(255, 253, 248, 0.8);
@@ -706,7 +708,7 @@ a {
   font-family: var(--font-quran);
   font-size: clamp(24px, 5vw, 30px);
   font-weight: 400;
-  color: var(--green-900);
+  color: var(--accent-strong);
 }
 
 .reader-title p {
@@ -779,7 +781,7 @@ a {
   border-radius: 999px;
   border: 1px solid rgba(18, 90, 61, 0.25);
   background: var(--green-100);
-  color: var(--green-700);
+  color: var(--accent);
   font-size: 13px;
   cursor: pointer;
 }
@@ -835,7 +837,7 @@ a {
   font-family: var(--font-quran);
   font-weight: 400;
   font-size: 18px;
-  color: var(--green-900);
+  color: var(--accent-strong);
 }
 
 /* ---------- rate bar ---------- */
@@ -875,7 +877,7 @@ a {
 
 .ratebar__label strong {
   font-size: 14px;
-  color: var(--green-900);
+  color: var(--accent-strong);
   font-weight: 600;
 }
 
@@ -956,7 +958,7 @@ a {
   border-radius: 999px;
   border: 1px solid rgba(18, 90, 61, 0.22);
   background: var(--green-100);
-  color: var(--green-700);
+  color: var(--accent);
   font-size: 13px;
   cursor: pointer;
   transition: background 0.16s ease;
@@ -975,7 +977,7 @@ a {
 }
 
 .hero-note b {
-  color: var(--green-900);
+  color: var(--accent-strong);
   font-weight: 600;
 }
 
@@ -1000,7 +1002,7 @@ a {
   border-radius: 999px;
   border: 1px solid rgba(18, 90, 61, 0.25);
   background: var(--green-100);
-  color: var(--green-700);
+  color: var(--accent);
   font-size: 13px;
   line-height: 1.4;
   cursor: pointer;
@@ -1030,7 +1032,7 @@ a {
 }
 .page__num {
   font-weight: 600;
-  color: var(--green-800);
+  color: var(--accent-strong);
 }
 .page__note {
   flex: 1;
@@ -1046,14 +1048,14 @@ a {
   border-radius: 999px;
   border: 1px solid rgba(18, 90, 61, 0.2);
   background: var(--green-100);
-  color: var(--green-700);
+  color: var(--accent);
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
 }
 .page__lock.is-on {
   background: var(--green-700);
-  border-color: var(--green-700);
+  border-color: var(--accent);
   color: #f6e7bd;
 }
 .page__rate {
@@ -1133,7 +1135,7 @@ a {
 }
 .viewer__lock.is-on {
   background: var(--green-700);
-  border-color: var(--green-700);
+  border-color: var(--accent);
   color: #f6e7bd;
 }
 
@@ -1155,7 +1157,7 @@ a {
 }
 .quarter__head strong {
   font-size: 15px;
-  color: var(--green-900);
+  color: var(--accent-strong);
 }
 .quarter__head span {
   font-size: 12px;
@@ -1216,7 +1218,7 @@ html[dir='rtl'] .quarter__tick em {
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--green-800);
+  color: var(--accent-strong);
 }
 .surah-card__score.is-empty {
   color: #b8c1ba;
@@ -1251,7 +1253,7 @@ html[dir='rtl'] .quarter__tick em {
 /* quarter card: percentage as the headline number */
 .quarter__stage {
   font-size: 15px;
-  color: var(--green-900);
+  color: var(--accent-strong);
 }
 .quarter__pct {
   font-family: var(--font-ui);
@@ -1259,7 +1261,7 @@ html[dir='rtl'] .quarter__tick em {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  color: var(--green-700);
+  color: var(--accent);
 }
 .quarter__meta {
   margin: -4px 0 14px;
@@ -1336,7 +1338,7 @@ html[dir='rtl'] .quarter__tick em {
   border-radius: 999px;
   border: 1px dashed rgba(18, 90, 61, 0.3);
   background: rgba(233, 243, 236, 0.5);
-  color: var(--green-700);
+  color: var(--accent);
   font-size: 12px;
   cursor: pointer;
 }
@@ -1350,13 +1352,13 @@ html[dir='rtl'] .quarter__tick em {
   border-radius: 999px;
   border: 1px solid rgba(18, 90, 61, 0.18);
   background: #fffdf8;
-  color: var(--green-800);
+  color: var(--accent-strong);
   font-size: 12px;
   cursor: pointer;
 }
 .notes__chip.is-on {
   background: var(--green-700);
-  border-color: var(--green-700);
+  border-color: var(--accent);
   color: #f6e7bd;
 }
 .notes__range {
@@ -1377,7 +1379,7 @@ html[dir='rtl'] .quarter__tick em {
   border-radius: 10px;
   border: 1px solid rgba(11, 61, 42, 0.16);
   background: #fffdf8;
-  color: var(--green-900);
+  color: var(--accent-strong);
   font-size: 12px;
   font-family: inherit;
 }
@@ -1390,7 +1392,7 @@ html[dir='rtl'] .quarter__tick em {
   background: #fffdf8;
   font-family: inherit;
   font-size: 12.5px;
-  color: var(--green-900);
+  color: var(--accent-strong);
 }
 .notes__clear {
   margin-block-start: 8px;
@@ -1409,6 +1411,112 @@ html[dir='rtl'] .quarter__tick em {
   background: rgba(233, 243, 236, 0.65);
   border: 1px solid rgba(18, 90, 61, 0.12);
   font-size: 11.5px;
-  color: var(--green-800);
+  color: var(--accent-strong);
   line-height: 1.7;
+}
+
+/* --- night reading --- */
+[data-theme='dark'] {
+  --paper: #0d1411;
+  --paper-deep: #0a100d;
+  --surface: #161f1b;
+  --ink: #e9efe9;
+  --muted: #a6b5ab;
+  --green-100: #1b2a23;
+  --accent-strong: #dcece1;
+  --accent: #9ed0b4;
+  --gold: #e3c264;
+  --gold-soft: #f0dda4;
+  --star: #e7c451;
+  --line: rgba(233, 239, 233, 0.14);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.45), 0 12px 28px -18px rgba(0, 0, 0, 0.9);
+  color-scheme: dark;
+}
+
+[data-theme='dark'] body {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+[data-theme='dark'] .hero {
+  background: linear-gradient(140deg, #10402e, #07130e);
+  box-shadow: 0 18px 40px -28px rgba(0, 0, 0, 0.9);
+}
+
+/* the mushaf pages stay on a light card: full contrast, nothing dimmed */
+[data-theme='dark'] .page img,
+[data-theme='dark'] .viewer__stage img {
+  background: #fffdf8;
+}
+
+[data-theme='dark'] .notes__chip,
+[data-theme='dark'] .notes__range select,
+[data-theme='dark'] .notes__text {
+  background: #101a16;
+  color: var(--ink);
+  border-color: rgba(233, 239, 233, 0.18);
+}
+
+[data-theme='dark'] .notes__chip.is-on {
+  background: var(--green-700);
+  color: #f4f9f5;
+}
+
+[data-theme='dark'] .foot__line,
+[data-theme='dark'] .foot__ayah,
+[data-theme='dark'] .foot__ref,
+[data-theme='dark'] .foot__name {
+  color: #93a89b;
+}
+
+[data-theme='dark'] .foot__sep {
+  color: #4c5c53;
+}
+
+
+/* translucent bars and pills need their own night values, not the cream ones */
+[data-theme='dark'] .topbar {
+  background: rgba(13, 20, 17, 0.88);
+  border-bottom-color: var(--line);
+}
+
+[data-theme='dark'] .legend,
+[data-theme='dark'] .back,
+[data-theme='dark'] .ratebar {
+  background: rgba(22, 31, 27, 0.9);
+}
+
+[data-theme='dark'] .notes__add,
+[data-theme='dark'] .page__note-line {
+  background: rgba(27, 42, 35, 0.75);
+  border-color: rgba(158, 208, 180, 0.28);
+}
+
+/* --- theme switch, one tap from anywhere --- */
+.theme-toggle {
+  position: fixed;
+  inset-block-start: calc(env(safe-area-inset-top, 0px) + 10px);
+  inset-inline-start: 10px;
+  z-index: 40;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--accent-strong);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  opacity: 0.92;
+}
+.theme-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
 }

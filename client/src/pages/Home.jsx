@@ -65,9 +65,7 @@ export default function Home() {
       <header className="topbar">
         <div className="brand">
           <span className="brand__mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 2l2.2 5.6L20 9.8l-5.8 2.2L12 17.6 9.8 12 4 9.8l5.8-2.2z" />
-            </svg>
+            <img src="/brand-mark.png" alt="" width="38" height="38" />
           </span>
           <div className="brand__text">
             <strong>قاوم بجد</strong>
