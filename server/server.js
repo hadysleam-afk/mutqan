@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Mutqan server: serves the React build, a small ratings API and a cached
+ * Qawem Bgad server: serves the React build and a cached
  * proxy for the 604 mushaf page images.
  */
 const http = require('node:http');
@@ -105,7 +105,7 @@ async function downloadPage(page) {
     try {
       const res = await fetch(url, {
         signal: AbortSignal.timeout(25000),
-        headers: { 'user-agent': 'Mutqan/1.0 (+quran memorization app)', accept: 'image/*' },
+        headers: { 'user-agent': 'QawemBgad/1.0 (+quran memorization reader)', accept: 'image/*' },
       });
       if (!res.ok) { lastErr = new Error(`${res.status} from ${url}`); continue; }
       const buf = Buffer.from(await res.arrayBuffer());
@@ -197,10 +197,30 @@ const server = http.createServer(async (req, res) => {
 
   res.setHeader('x-content-type-options', 'nosniff');
   res.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
-  res.setHeader('x-frame-options', 'SAMEORIGIN');
+  res.setHeader('x-frame-options', 'DENY');
+  res.setHeader('permissions-policy', 'geolocation=(), microphone=(), camera=()');
+  res.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
+  res.setHeader(
+    'content-security-policy',
+    [
+      "default-src 'self'",
+      "img-src 'self' data:",
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self'",
+      "script-src 'self'",
+      "connect-src 'self'",
+      "manifest-src 'self'",
+      "base-uri 'none'",
+      "form-action 'none'",
+      "frame-ancestors 'none'",
+      "object-src 'none'",
+    ].join('; '),
+  );
 
   try {
-    if (pathname === '/api/health') return sendJson(res, 200, { ok: true, pages: TOTAL_PAGES });
+    if (pathname === '/api/health' && (req.method === 'GET' || req.method === 'HEAD')) {
+      return sendJson(res, 200, { ok: true, pages: TOTAL_PAGES });
+    }
 
     // The reader serves page images and surah metadata. Ratings live only on
     // the visitor's own device, so nothing here reads or writes anyone's progress.
@@ -214,6 +234,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     const imgMatch = pathname.match(/^\/img\/(\d{1,3})$/);
+    if (pathname.startsWith('/img/') && !imgMatch) {
+      return sendJson(res, 404, { error: 'صفحة غير موجودة' });
+    }
     if (imgMatch && (req.method === 'GET' || req.method === 'HEAD')) {
       const page = Number(imgMatch[1]);
       if (!(page >= 1 && page <= TOTAL_PAGES)) return sendJson(res, 404, { error: 'صفحة غير موجودة' });
@@ -264,6 +287,6 @@ const server = http.createServer(async (req, res) => {
 
 initCache().then(() => {
   server.listen(PORT, () => {
-    console.log(`Mutqan running on http://localhost:${PORT} (data: ${DATA_DIR})`);
+    console.log(`Qawem Bgad running on http://localhost:${PORT} (data: ${DATA_DIR})`);
   });
 });

@@ -69,8 +69,8 @@ export default function Home() {
             </svg>
           </span>
           <div className="brand__text">
-            <strong>مُتقَن</strong>
-            <span>مصحف الحفظ والتقييم</span>
+            <strong>قاوم بجد</strong>
+            <span>من سلسلة قاوم</span>
           </div>
         </div>
         <span className="sync-dot" title="تقييماتك محفوظة على جهازك بس، مش على السيرفر">
@@ -205,7 +205,7 @@ export default function Home() {
                 const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `mutqan-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                a.download = `qawem-bgad-backup-${new Date().toISOString().slice(0, 10)}.json`;
                 a.click();
                 setTimeout(() => URL.revokeObjectURL(url), 2000);
               }}

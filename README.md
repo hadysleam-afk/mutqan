@@ -1,4 +1,4 @@
-# مُتقَن — Mutqan
+# قاوم بجد — Qawem Bgad
 
 مصحف للحفظ: كل سورة بصور صفحاتها من مصحف المدينة (٦٠٤ صفحة)، وتحت كل صفحة تقييم من ١ لـ١٠، ونسبة ما حفظته من القرآن.
 
@@ -19,7 +19,7 @@ npm run build      # installs client deps and builds the React app
 npm start          # http://localhost:3000
 ```
 
-Data lives in `data/` (`mutqan.db` for ratings, `pages/` for the image cache). Override with `DATA_DIR`.
+Data lives in `data/` (`pages/` for the image cache only; progress is kept in the browser). Override with `DATA_DIR`.
 
 ## API
 
@@ -35,7 +35,7 @@ Data lives in `data/` (`mutqan.db` for ratings, `pages/` for the image cache). O
 
 | Stars | Meaning |
 | --- | --- |
-| ٥ | متقن |
+| ٩ | متقن |
 | ٤ | قريب من الإتقان |
 | ٣ | حافظها نص نص |
 | ٢ | محتاج مراجعة |

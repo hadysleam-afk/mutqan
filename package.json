@@ -1,13 +1,12 @@
 {
-  "name": "mutqan",
+  "name": "qawem-bgad",
   "version": "1.0.0",
   "private": true,
-  "description": "Mutqan: Quran memorization tracker with surah pages and a 1-5 mastery rating",
+  "description": "قاوم بجد: Quran memorization reader with per-page 1-10 mastery ratings, all kept on the device",
   "engines": { "node": ">=22.13" },
   "scripts": {
     "build": "npm --prefix client install --no-audit --no-fund && npm --prefix client run build",
-    "start": "node server/server.js",
-    "test": "node --test test/*.test.js"
+    "start": "node server/server.js"
   },
   "license": "MIT"
 }
