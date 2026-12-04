@@ -978,3 +978,311 @@ a {
   color: var(--green-900);
   font-weight: 600;
 }
+
+/* --- page blocks with their own rating (1-10 per page) --- */
+.page__open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  position: relative;
+  cursor: zoom-in;
+  line-height: 0;
+}
+.page__error {
+  position: static;
+  min-height: 240px;
+}
+.page__retry {
+  justify-self: center;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(18, 90, 61, 0.25);
+  background: var(--green-100);
+  color: var(--green-700);
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.page__badge {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(11, 61, 42, 0.92);
+  color: #f6e7bd;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.page.is-locked {
+  border-color: rgba(176, 141, 61, 0.55);
+}
+.page__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.page__num {
+  font-weight: 600;
+  color: var(--green-800);
+}
+.page__note {
+  flex: 1;
+  text-align: start;
+  font-size: 11.5px;
+  color: #7c8a82;
+}
+.page__note--empty {
+  color: #a9b3ac;
+}
+.page__lock {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(18, 90, 61, 0.2);
+  background: var(--green-100);
+  color: var(--green-700);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.page__lock.is-on {
+  background: var(--green-700);
+  border-color: var(--green-700);
+  color: #f6e7bd;
+}
+.page__rate {
+  display: flex;
+  justify-content: center;
+  padding: 0 8px 10px;
+}
+
+/* --- full screen page viewer with zoom --- */
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  background: #0b120e;
+}
+.viewer__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  padding-block-start: calc(8px + env(safe-area-inset-top));
+  background: #0f1a15;
+  color: #eaf1ec;
+  font-size: 13px;
+}
+.viewer__bar button,
+.viewer__nav button {
+  border: 1px solid rgba(246, 231, 189, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f7f4;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.viewer__nav button:disabled {
+  opacity: 0.35;
+}
+.viewer__title {
+  font-variant-numeric: tabular-nums;
+  color: #cfe0d5;
+}
+.viewer__zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.viewer__zoom button {
+  padding: 4px 11px;
+}
+.viewer__stage {
+  flex: 1;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y pinch-zoom;
+  padding: 8px;
+}
+.viewer__stage img {
+  display: block;
+  margin: 0 auto;
+  height: auto;
+  max-width: none;
+  background: #fffdf8;
+  border-radius: 6px;
+}
+.viewer__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+  background: #0f1a15;
+}
+.viewer__lock.is-on {
+  background: var(--green-700);
+  border-color: var(--green-700);
+  color: #f6e7bd;
+}
+
+/* --- quarter scale on the home screen --- */
+.quarter {
+  margin: 6px 0 18px;
+  padding: 14px 16px 24px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid rgba(11, 61, 42, 0.08);
+}
+.quarter__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-block-end: 16px;
+}
+.quarter__head strong {
+  font-size: 15px;
+  color: var(--green-900);
+}
+.quarter__head span {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.quarter__bar {
+  position: relative;
+  height: 10px;
+  margin-inline: 8px 14px;
+  border-radius: 999px;
+  background: #ece5d4;
+}
+.quarter__fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: 999px;
+  background: var(--green-700);
+  transition: width 0.4s ease;
+}
+.quarter__tick {
+  position: absolute;
+  inset-block-start: -4px;
+  width: 2px;
+  height: 18px;
+  background: rgba(11, 61, 42, 0.2);
+}
+.quarter__tick.is-done {
+  background: var(--green-700);
+}
+.quarter__tick i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin-inline-start: -4px;
+  border-radius: 999px;
+  background: inherit;
+  border: 2px solid var(--surface);
+}
+.quarter__tick em {
+  position: absolute;
+  inset-block-start: 20px;
+  inset-inline-start: 0;
+  transform: translateX(-50%);
+  font-size: 10.5px;
+  font-style: normal;
+  color: var(--muted);
+  white-space: nowrap;
+}
+html[dir='rtl'] .quarter__tick em {
+  transform: translateX(50%);
+}
+
+/* surah card score */
+.surah-card__score {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--green-800);
+}
+.surah-card__score.is-empty {
+  color: #b8c1ba;
+}
+.surah-card__pages {
+  font-size: 10.5px;
+  color: #a3aea6;
+  font-variant-numeric: tabular-nums;
+}
+
+/* bigger percentage on the home ring */
+.ring__label strong {
+  font-size: clamp(30px, 9vw, 40px);
+}
+
+@media (max-width: 560px) {
+  .reader {
+    padding-inline: 0;
+    gap: 14px;
+  }
+  .page {
+    border-radius: 0;
+    border-inline: 0;
+  }
+}
+
+/* reader must clear the fixed rating bar */
+.app--reader .reader {
+  padding-block-end: 96px;
+}
+
+/* quarter card: percentage as the headline number */
+.quarter__stage {
+  font-size: 15px;
+  color: var(--green-900);
+}
+.quarter__pct {
+  font-family: var(--font-ui);
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--green-700);
+}
+.quarter__meta {
+  margin: -4px 0 14px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* zoomed page starts at the right edge so the first word is in view */
+.viewer__stage img {
+  margin: 0;
+}
+
+/* bigger ring on phones */
+@media (max-width: 560px) {
+  .ring {
+    width: 168px;
+    height: 168px;
+  }
+  .ring__label strong {
+    font-size: clamp(38px, 11vw, 50px);
+  }
+  .ring__label span {
+    font-size: 12px;
+  }
+}

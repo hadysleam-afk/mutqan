@@ -15,8 +15,22 @@ const FILTERS = [
   { key: '0', label: 'لسه ما بدأتش', test: (s) => s.rating === 0 },
 ];
 
+const QUARTERS = [
+  { at: 25, label: 'الربع' },
+  { at: 50, label: 'النص' },
+  { at: 75, label: 'تلات أرباع' },
+];
+
+const STAGES = [
+  'لسه في الربع الأول',
+  'عدّيت الربع',
+  'عدّيت النص',
+  'عدّيت التلات أرباع',
+  'ختمت القرآن',
+];
+
 export default function Home() {
-  const { surahs, stats, setRating, online, reload } = useStore();
+  const { surahs, stats, online, reload } = useStore();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const continueSurah = useMemo(() => {
@@ -40,9 +54,10 @@ export default function Home() {
   }, [surahs, query, filter]);
 
   const ringLength = 2 * Math.PI * 52;
-  const mastered = stats.byRating[5];
-  const percentLabel = `${ar(stats.memorisedPercent)}٪`;
+  const percent = stats.memorisedPercent;
+  const percentLabel = `${ar(Number.isInteger(percent) ? percent : percent.toFixed(1))}٪`;
   const ajzaaLabel = ar(stats.ajzaa.toFixed(1));
+  const stage = percent >= 100 ? STAGES[4] : STAGES[stats.quarter];
 
   return (
     <div className="app">
@@ -66,13 +81,13 @@ export default function Home() {
       <main className="shell">
         <section className="hero">
           <div className="hero__copy">
-            <p className="eyebrow">١١٤ سورة</p>
+            <p className="eyebrow">١١٤ سورة · ٦٠٤ صفحة</p>
             <h1>اعرف إيه اللي متقن، وإيه اللي محتاج مراجعة</h1>
             <p className="hero__sub">
-              صور صفحات المصحف كاملة، وتحت كل سورة تقييم من ١ لـ١٠ عشان تعرف موقعك في الحفظ من نظرة واحدة.
+              صور صفحات المصحف، وتحت كل صفحة تقييم من ١ لـ١٠. الصفحة اللي تقييمها ١٠ تبقى مقفولة ومتقنة.
             </p>
           </div>
-          <div className="ring" aria-label={`حفظت ${stats.memorisedPercent}٪ من القرآن، حوالي ${stats.ajzaa} جزء`}>
+          <div className="ring" aria-label={`حفظت ${percent}٪ من القرآن، حوالي ${stats.ajzaa} جزء`}>
             <svg viewBox="0 0 120 120" aria-hidden="true">
               <circle className="ring__bg" cx="60" cy="60" r="52" />
               <circle
@@ -80,7 +95,7 @@ export default function Home() {
                 cx="60"
                 cy="60"
                 r="52"
-                strokeDasharray={`${(stats.memorisedPercent / 100) * ringLength} ${ringLength}`}
+                strokeDasharray={`${(percent / 100) * ringLength} ${ringLength}`}
                 transform="rotate(-90 60 60)"
               />
             </svg>
@@ -91,31 +106,41 @@ export default function Home() {
           </div>
         </section>
 
-        <p className="hero-note">
-          يعني حوالي <b>{ajzaaLabel}</b> جزء — {ar(stats.memorisedPages)} صفحة من {ar(stats.totalPages)}.
-          السور اللي مقيّمها ٨ لـ١٠ هي اللي بتتحسب.
-        </p>
+        <section className="quarter" aria-label="موقعك من القرآن">
+          <div className="quarter__head">
+            <strong className="quarter__stage">{stage}</strong>
+            <span className="quarter__pct">{percentLabel}</span>
+          </div>
+          <p className="quarter__meta">
+            {ar(stats.memorisedPages)} صفحة متقنة من {ar(stats.totalPages)} · حوالي {ajzaaLabel} جزء
+          </p>
+          <div className="quarter__bar" role="img" aria-label={`${percent}٪ من القرآن`}>
+            <span className="quarter__fill" style={{ width: `${Math.min(100, percent)}%` }} />
+            {QUARTERS.map((q) => (
+              <span key={q.at} className={`quarter__tick${percent >= q.at ? ' is-done' : ''}`} style={{ insetInlineStart: `${q.at}%` }}>
+                <i />
+                <em>{q.label}</em>
+              </span>
+            ))}
+          </div>
+        </section>
 
         <section className="stats" aria-label="ملخص الحفظ">
           <div className="stat">
-            <b>{ar(stats.bands.mastered)}</b>
-            <span>متقن</span>
+            <b>{ar(stats.lockedPages)}</b>
+            <span>صفحة مقفولة</span>
           </div>
           <div className="stat">
-            <b>{ar(stats.bands.near)}</b>
-            <span>قريب من الإتقان</span>
+            <b>{ar(stats.memorisedPages)}</b>
+            <span>صفحة متقنة (٨+)</span>
           </div>
           <div className="stat">
-            <b>{ar(stats.bands.half)}</b>
-            <span>نص نص</span>
+            <b>{ar(stats.ratedPages)}</b>
+            <span>صفحة مقيّمة</span>
           </div>
           <div className="stat">
-            <b>{ar(stats.bands.review)}</b>
-            <span>محتاج مراجعة</span>
-          </div>
-          <div className="stat">
-            <b>{ar(stats.unrated)}</b>
-            <span>لسه ما بدأتش</span>
+            <b>{ar(stats.unratedPages)}</b>
+            <span>صفحة لسه</span>
           </div>
         </section>
 
@@ -162,7 +187,7 @@ export default function Home() {
 
         <section className="grid" aria-live="polite">
           {visible.map((s) => (
-            <SurahCard key={s.n} surah={s} onRate={setRating} />
+            <SurahCard key={s.n} surah={s} />
           ))}
           {!visible.length ? (
             <p className="empty">مفيش سورة بالاسم ده. جرب رقم السورة أو اسمها بالعربي.</p>

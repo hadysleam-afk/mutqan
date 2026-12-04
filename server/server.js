@@ -57,6 +57,47 @@ const upsertRating = db.prepare(`
 `);
 const deleteRating = db.prepare('DELETE FROM ratings WHERE surah = ?');
 
+// The unit the user rates is the page (1-604). A surah's rating is the average
+// of the pages that carry a rating, and the whole-Qur'an percentage counts the
+// pages rated 8 or more.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS page_ratings (
+    page INTEGER PRIMARY KEY CHECK (page BETWEEN 1 AND 604),
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 10),
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+`);
+const selectPages = db.prepare('SELECT page, rating, updated_at FROM page_ratings ORDER BY page');
+const selectPageOne = db.prepare('SELECT rating, updated_at FROM page_ratings WHERE page = ?');
+const upsertPage = db.prepare(`
+  INSERT INTO page_ratings (page, rating, updated_at) VALUES (?, ?, ?)
+  ON CONFLICT(page) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at
+`);
+const deletePage = db.prepare('DELETE FROM page_ratings WHERE page = ?');
+const pagesInRange = db.prepare('SELECT rating FROM page_ratings WHERE page BETWEEN ? AND ?');
+
+// Surah-level ratings (the first model) spread across their pages, once.
+const migrated = db.prepare("SELECT value FROM meta WHERE key = 'pages_migrated'").get();
+if (!migrated) {
+  const byN = new Map(surahs.map((s) => [s.n, s]));
+  const now = new Date().toISOString();
+  let moved = 0;
+  for (const r of selectRatings.all()) {
+    const s = byN.get(r.surah);
+    if (!s) continue;
+    for (let p = s.from; p <= s.to; p += 1) {
+      upsertPage.run(p, r.rating, r.updated_at || now);
+      moved += 1;
+    }
+  }
+  db.prepare("INSERT INTO meta (key, value) VALUES ('pages_migrated', ?)").run(now);
+  if (moved) console.log(`migrated ${moved} surah ratings into page ratings`);
+}
+
 const pad3 = (n) => String(n).padStart(3, '0');
 
 // Page sources, tried in order. The first two are the official KFGQPC Madinah
@@ -100,6 +141,20 @@ async function evictIfNeeded() {
     await fsp.unlink(e.full).catch(() => {});
     cacheBytes -= e.size;
   }
+}
+
+// Browsers fall back to a 300x150 box for an SVG with no width/height, and can
+// rasterise the page at that tiny size. Give it its viewBox size instead.
+function withSvgSize(buf) {
+  const text = buf.toString('utf8');
+  const m = text.match(/<svg\b[^>]*>/);
+  if (!m) return buf;
+  const tag = m[0];
+  if (/\swidth=/.test(tag) && /\sheight=/.test(tag)) return buf;
+  const vb = tag.match(/viewBox="([-\d.]+)\s+([-\d.]+)\s+([\d.]+)\s+([\d.]+)"/);
+  if (!vb) return buf;
+  const sized = tag.replace('<svg', `<svg width="${Math.round(Number(vb[3]))}" height="${Math.round(Number(vb[4]))}"`);
+  return Buffer.from(text.replace(tag, sized), 'utf8');
 }
 
 function sniffMime(buf) {
@@ -153,18 +208,40 @@ async function getPage(page) {
 }
 
 function stats() {
-  const rows = selectRatings.all();
-  const byRating = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-  for (const r of rows) byRating[r.rating] = (byRating[r.rating] || 0) + 1;
-  const rated = rows.length;
-  return { total: surahs.length, rated, unrated: surahs.length - rated, byRating, percent: Math.round((rated / surahs.length) * 100) };
+  const rows = selectPages.all();
+  const byRating = {};
+  for (let i = 1; i <= 10; i += 1) byRating[i] = 0;
+  let memorised = 0;
+  let locked = 0;
+  for (const r of rows) {
+    byRating[r.rating] = (byRating[r.rating] || 0) + 1;
+    if (r.rating >= 8) memorised += 1;
+    if (r.rating === 10) locked += 1;
+  }
+  const percent = (memorised / TOTAL_PAGES) * 100;
+  return {
+    totalPages: TOTAL_PAGES,
+    ratedPages: rows.length,
+    memorisedPages: memorised,
+    lockedPages: locked,
+    byRating,
+    percent: Math.round(percent * 10) / 10,
+    ajzaa: Math.round((percent / 100) * 30 * 10) / 10,
+  };
+}
+
+function surahRating(s) {
+  const rows = pagesInRange.all(s.from, s.to);
+  if (!rows.length) return 0;
+  const sum = rows.reduce((a, r) => a + r.rating, 0);
+  return Math.round(sum / rows.length);
 }
 
 function surahList() {
-  const map = new Map(selectRatings.all().map((r) => [r.surah, r]));
   return surahs.map((s) => {
-    const r = map.get(s.n);
-    return { ...s, rating: r ? r.rating : 0, updatedAt: r ? r.updated_at : null };
+    const rows = pagesInRange.all(s.from, s.to);
+    const rating = rows.length ? Math.round(rows.reduce((a, r) => a + r.rating, 0) / rows.length) : 0;
+    return { ...s, rating, ratedPages: rows.length, pageCount: s.to - s.from + 1 };
   });
 }
 
@@ -253,6 +330,33 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, stats());
     }
 
+    if (pathname === '/api/pages' && req.method === 'GET') {
+      return sendJson(res, 200, {
+        pages: selectPages.all().map((r) => ({ page: r.page, rating: r.rating, updatedAt: r.updated_at })),
+        stats: stats(),
+      });
+    }
+
+    const pageMatch = pathname.match(/^\/api\/pages\/(\d{1,3})$/);
+    if (pageMatch && (req.method === 'PUT' || req.method === 'POST')) {
+      const page = Number(pageMatch[1]);
+      if (!(page >= 1 && page <= TOTAL_PAGES)) return sendJson(res, 400, { error: 'رقم الصفحة غير صحيح' });
+      const body = await readBody(req);
+      const rating = Number(body.rating);
+      if (!Number.isInteger(rating) || rating < 0 || rating > 10) {
+        return sendJson(res, 400, { error: 'التقييم لازم يكون من 0 لـ10' });
+      }
+      if (rating === 0) deletePage.run(page);
+      else upsertPage.run(page, rating, new Date().toISOString());
+      const row = selectPageOne.get(page);
+      return sendJson(res, 200, {
+        page,
+        rating: row ? row.rating : 0,
+        updatedAt: row ? row.updated_at : null,
+        stats: stats(),
+      });
+    }
+
     const rateMatch = pathname.match(/^\/api\/ratings\/(\d{1,3})$/);
     if (rateMatch && (req.method === 'PUT' || req.method === 'POST')) {
       const n = Number(rateMatch[1]);
@@ -272,22 +376,32 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         app: 'mutqan',
         exportedAt: new Date().toISOString(),
-        ratings: selectRatings.all().map((r) => ({ surah: r.surah, rating: r.rating, updatedAt: r.updated_at })),
+        pages: selectPages.all().map((r) => ({ page: r.page, rating: r.rating, updatedAt: r.updated_at })),
       });
     }
 
     if (pathname === '/api/import' && req.method === 'POST') {
-      const body = await readBody(req, 256 * 1024);
-      const list = Array.isArray(body.ratings) ? body.ratings : [];
-      let applied = 0;
+      const body = await readBody(req, 512 * 1024);
       const now = new Date().toISOString();
-      for (const item of list) {
-        const n = Number(item && item.surah);
+      let applied = 0;
+      for (const item of Array.isArray(body.pages) ? body.pages : []) {
+        const page = Number(item && item.page);
         const rating = Number(item && item.rating);
-        if (!(n >= 1 && n <= 114)) continue;
+        if (!(page >= 1 && page <= TOTAL_PAGES)) continue;
         if (!Number.isInteger(rating) || rating < 1 || rating > 10) continue;
-        upsertRating.run(n, rating, now);
+        upsertPage.run(page, rating, now);
         applied += 1;
+      }
+      // Backups from the surah-rating version carry a surah number instead.
+      const byN = new Map(surahs.map((s) => [s.n, s]));
+      for (const item of Array.isArray(body.ratings) ? body.ratings : []) {
+        const s = byN.get(Number(item && item.surah));
+        const rating = Number(item && item.rating);
+        if (!s || !Number.isInteger(rating) || rating < 1 || rating > 10) continue;
+        for (let p = s.from; p <= s.to; p += 1) {
+          upsertPage.run(p, rating, now);
+          applied += 1;
+        }
       }
       return sendJson(res, 200, { imported: applied, stats: stats() });
     }
@@ -296,7 +410,9 @@ const server = http.createServer(async (req, res) => {
     if (imgMatch && (req.method === 'GET' || req.method === 'HEAD')) {
       const page = Number(imgMatch[1]);
       if (!(page >= 1 && page <= TOTAL_PAGES)) return sendJson(res, 404, { error: 'صفحة غير موجودة' });
-      const { buf, mime } = await getPage(page);
+      const got = await getPage(page);
+      const mime = got.mime;
+      const buf = mime === 'image/svg+xml' ? withSvgSize(got.buf) : got.buf;
       const wantsGzip = /gzip/.test(req.headers['accept-encoding'] || '');
       if (mime === 'image/svg+xml' && wantsGzip) {
         const gz = await gzip(buf);

@@ -1,14 +1,13 @@
 import { useNavigate } from 'react-router-dom';
-import Stars from './Stars.jsx';
 import { ar, pagesLabel, placeLabel, RATING_LABELS } from '../lib/format.js';
 
-export default function SurahCard({ surah, onRate }) {
+export default function SurahCard({ surah }) {
   const navigate = useNavigate();
   const open = () => navigate(`/surah/${surah.n}`);
 
   return (
     <article
-      className={`surah-card${surah.rating === 5 ? ' is-mastered' : ''}`}
+      className={`surah-card${surah.rating >= 9 ? ' is-mastered' : ''}`}
       onClick={open}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -31,10 +30,15 @@ export default function SurahCard({ surah, onRate }) {
           </p>
         </div>
       </div>
-      <div className="surah-card__rating" onClick={(event) => event.stopPropagation()}>
-        <Stars value={surah.rating} onChange={(value) => onRate(surah.n, value)} size="sm" />
+      <div className="surah-card__rating">
+        <span className={`surah-card__score${surah.rating ? '' : ' is-empty'}`}>
+          {surah.rating ? `${ar(surah.rating)}/١٠` : '—'}
+        </span>
         <span className={surah.rating ? 'rating-note' : 'rating-note rating-note--empty'}>
           {surah.rating ? RATING_LABELS[surah.rating] : 'لسه من غير تقييم'}
+        </span>
+        <span className="surah-card__pages">
+          {ar(surah.ratedPages)}/{ar(surah.pageCount)} صفحة
         </span>
       </div>
     </article>
