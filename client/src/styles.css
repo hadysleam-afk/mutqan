@@ -31,7 +31,7 @@
   --paper-deep: #ece4d1;
   --surface: #fffdf8;
   --ink: #16241d;
-  --muted: #6c7c72;
+  --muted: #5f6f65;
   --green-900: #0b3d2a;
   --green-800: #0f4a33;
   --green-700: #125a3d;
@@ -552,7 +552,7 @@ a {
 }
 
 .rating-note--empty {
-  color: #9aa8a0;
+  color: var(--muted);
 }
 
 /* ---------- stars ---------- */
@@ -1041,7 +1041,7 @@ a {
   color: #7c8a82;
 }
 .page__note--empty {
-  color: #a9b3ac;
+  color: var(--muted);
 }
 .page__lock {
   padding: 5px 12px;
@@ -1221,11 +1221,11 @@ html[dir='rtl'] .quarter__tick em {
   color: var(--accent-strong);
 }
 .surah-card__score.is-empty {
-  color: #b8c1ba;
+  color: var(--muted);
 }
 .surah-card__pages {
   font-size: 10.5px;
-  color: #a3aea6;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1439,6 +1439,21 @@ html[dir='rtl'] .quarter__tick em {
   color: var(--ink);
 }
 
+[data-theme='dark'] .quarter__bar {
+  background: #23332b;
+}
+[data-theme='dark'] .quarter__fill,
+[data-theme='dark'] .quarter__tick.is-done {
+  background: var(--accent);
+}
+[data-theme='dark'] .quarter__tick {
+  background: rgba(233, 239, 233, 0.22);
+}
+
+[data-theme='dark'] .medallion {
+  color: var(--green-900);
+}
+
 [data-theme='dark'] .hero {
   background: linear-gradient(140deg, #10402e, #07130e);
   box-shadow: 0 18px 40px -28px rgba(0, 0, 0, 0.9);
@@ -1471,7 +1486,7 @@ html[dir='rtl'] .quarter__tick em {
 }
 
 [data-theme='dark'] .foot__sep {
-  color: #4c5c53;
+  color: #6f8177;
 }
 
 

@@ -20,7 +20,7 @@ function PageBlock({ page, rating, note, segments, onRate, onNote, onOpen }) {
         {state !== 'error' ? (
           <img
             key={attempt}
-            src={`/img/${page}.svg${attempt ? `?retry=${attempt}` : ''}`}
+            src={`/img/${String(page).padStart(3, '0')}.svg${attempt ? `?retry=${attempt}` : ''}`}
             alt={`صفحة ${page} من المصحف`}
             loading="lazy"
             decoding="async"
@@ -140,7 +140,7 @@ function Viewer({ page, pages, rating, onRate, onClose, onStep }) {
       </div>
 
       <div className="viewer__stage" ref={stage}>
-        <img src={`/img/${page}.svg`} alt={`صفحة ${page} من المصحف`} style={{ width: `${zoom * 100}%` }} />
+        <img src={`/img/${String(page).padStart(3, '0')}.svg`} alt={`صفحة ${page} من المصحف`} style={{ width: `${zoom * 100}%` }} />
       </div>
 
       <div className="viewer__nav">
