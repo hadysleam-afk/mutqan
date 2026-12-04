@@ -48,6 +48,10 @@ const gzip = (buf) => new Promise((resolve, reject) =>
 
 const inflight = new Map();
 let cacheBytes = 0;
+// Ready-to-send page responses (gzip/raw) so repeat requests skip compression.
+const preparedPages = new Map();
+let preparedBytes = 0;
+const PREPARED_MAX_BYTES = 48 * 1024 * 1024;
 
 async function initCache() {
   try {
@@ -240,12 +244,39 @@ const server = http.createServer(async (req, res) => {
     if (imgMatch && (req.method === 'GET' || req.method === 'HEAD')) {
       const page = Number(imgMatch[1]);
       if (!(page >= 1 && page <= TOTAL_PAGES)) return sendJson(res, 404, { error: 'صفحة غير موجودة' });
+      const wantsGzip = /gzip/.test(req.headers['accept-encoding'] || '');
+      // Prepared responses are cached: gzipping a 185 KB page at level 9 costs
+      // real CPU, and on a free instance that CPU is the bottleneck once a
+      // group starts opening the app together.
+      const prepKey = `${page}:${wantsGzip ? 'gz' : 'raw'}`;
+      const prepared = preparedPages.get(prepKey);
+      if (prepared) {
+        res.writeHead(200, prepared.headers);
+        return res.end(req.method === 'HEAD' ? undefined : prepared.body);
+      }
       const got = await getPage(page);
       const mime = got.mime;
       const buf = mime === 'image/svg+xml' ? withSvgSize(got.buf) : got.buf;
-      const wantsGzip = /gzip/.test(req.headers['accept-encoding'] || '');
+      const remember = (body, headers) => {
+        preparedPages.set(prepKey, { body, headers });
+        preparedBytes += body.length;
+        while (preparedBytes > PREPARED_MAX_BYTES && preparedPages.size > 1) {
+          const [oldKey, oldVal] = preparedPages.entries().next().value;
+          preparedPages.delete(oldKey);
+          preparedBytes -= oldVal.body.length;
+        }
+        return body;
+      };
       if (mime === 'image/svg+xml' && wantsGzip) {
         const gz = await gzip(buf);
+        remember(gz, {
+          'content-type': mime,
+          'content-encoding': 'gzip',
+          'content-length': gz.length,
+          'cache-control': 'public, max-age=2592000',
+          'vary': 'Accept-Encoding',
+          etag: `"p${page}-gz-${buf.length}"`,
+        });
         res.writeHead(200, {
           'content-type': mime,
           'content-encoding': 'gzip',
@@ -256,12 +287,13 @@ const server = http.createServer(async (req, res) => {
         });
         return res.end(req.method === 'HEAD' ? undefined : gz);
       }
-      res.writeHead(200, {
+      remember(buf, {
         'content-type': mime,
         'content-length': buf.length,
         'cache-control': 'public, max-age=2592000',
         etag: `"p${page}-${buf.length}"`,
       });
+      res.writeHead(200, preparedPages.get(prepKey).headers);
       return res.end(req.method === 'HEAD' ? undefined : buf);
     }
 
