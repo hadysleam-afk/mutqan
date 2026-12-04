@@ -1,0 +1,308 @@
+'use strict';
+/**
+ * Mutqan server: serves the React build, a small ratings API and a cached
+ * proxy for the 604 mushaf page images.
+ */
+const http = require('node:http');
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+
+const PORT = Number(process.env.PORT || 3000);
+const ROOT = __dirname;
+const PROJECT = path.join(ROOT, '..');
+const DIST = path.join(PROJECT, 'client', 'dist');
+const DATA_DIR = process.env.DATA_DIR || path.join(PROJECT, 'data');
+const CACHE_DIR = path.join(DATA_DIR, 'pages');
+const DB_FILE = path.join(DATA_DIR, 'mutqan.db');
+const TOTAL_PAGES = 604;
+const CACHE_MAX_BYTES = Number(process.env.CACHE_MAX_MB || 400) * 1024 * 1024;
+
+const surahs = require('./data/surahs.json');
+
+fs.mkdirSync(CACHE_DIR, { recursive: true });
+const db = new DatabaseSync(DB_FILE);
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  CREATE TABLE IF NOT EXISTS ratings (
+    surah INTEGER PRIMARY KEY CHECK (surah BETWEEN 1 AND 114),
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    updated_at TEXT NOT NULL
+  );
+`);
+
+const selectRatings = db.prepare('SELECT surah, rating, updated_at FROM ratings');
+const selectOne = db.prepare('SELECT rating, updated_at FROM ratings WHERE surah = ?');
+const upsertRating = db.prepare(`
+  INSERT INTO ratings (surah, rating, updated_at) VALUES (?, ?, ?)
+  ON CONFLICT(surah) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at
+`);
+const deleteRating = db.prepare('DELETE FROM ratings WHERE surah = ?');
+
+const pad3 = (n) => String(n).padStart(3, '0');
+
+// Upstream mirrors, tried in order. First one is the highest resolution set.
+const IMAGE_SOURCES = [
+  (p) => `https://cdn.jsdelivr.net/gh/akram-seid/quran-hd-images@main/images/${pad3(p)}.jpg`,
+  (p) => `https://raw.githubusercontent.com/akram-seid/quran-hd-images/main/images/${pad3(p)}.jpg`,
+  (p) => `https://cdn.jsdelivr.net/gh/QuranHub/quran-pages-images@main/kfgqpc/hafs-wasat/${p}.jpg`,
+  (p) => `https://cdn.jsdelivr.net/gh/tarekeldeeb/madina_images@w1024/w1024_page${pad3(p)}.png`,
+];
+
+const inflight = new Map();
+let cacheBytes = 0;
+
+async function initCache() {
+  try {
+    const files = await fsp.readdir(CACHE_DIR);
+    for (const f of files) {
+      const st = await fsp.stat(path.join(CACHE_DIR, f)).catch(() => null);
+      if (st && st.isFile()) cacheBytes += st.size;
+    }
+  } catch { /* fresh cache */ }
+}
+
+async function evictIfNeeded() {
+  if (cacheBytes <= CACHE_MAX_BYTES) return;
+  const entries = [];
+  for (const f of await fsp.readdir(CACHE_DIR)) {
+    const full = path.join(CACHE_DIR, f);
+    const st = await fsp.stat(full).catch(() => null);
+    if (st && st.isFile()) entries.push({ full, size: st.size, at: st.mtimeMs });
+  }
+  entries.sort((a, b) => a.at - b.at);
+  for (const e of entries) {
+    if (cacheBytes <= CACHE_MAX_BYTES) break;
+    await fsp.unlink(e.full).catch(() => {});
+    cacheBytes -= e.size;
+  }
+}
+
+function sniffMime(buf) {
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8) return 'image/jpeg';
+  if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'image/png';
+  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  return 'application/octet-stream';
+}
+
+async function downloadPage(page) {
+  let lastErr = null;
+  for (const makeUrl of IMAGE_SOURCES) {
+    const url = makeUrl(page);
+    try {
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(25000),
+        headers: { 'user-agent': 'Mutqan/1.0 (+quran memorization app)', accept: 'image/*' },
+      });
+      if (!res.ok) { lastErr = new Error(`${res.status} from ${url}`); continue; }
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length < 5000) { lastErr = new Error(`tiny body from ${url}`); continue; }
+      const mime = sniffMime(buf);
+      if (!mime.startsWith('image/')) { lastErr = new Error(`not an image from ${url}`); continue; }
+      return { buf, mime, source: url };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('no image source available');
+}
+
+async function getPage(page) {
+  const file = path.join(CACHE_DIR, `${page}.img`);
+  const cached = await fsp.readFile(file).catch(() => null);
+  if (cached) {
+    const mime = sniffMime(cached);
+    return { buf: cached, mime };
+  }
+  if (inflight.has(page)) return inflight.get(page);
+  const job = (async () => {
+    const { buf, mime } = await downloadPage(page);
+    await fsp.writeFile(file, buf).catch(() => {});
+    cacheBytes += buf.length;
+    evictIfNeeded().catch(() => {});
+    return { buf, mime };
+  })().finally(() => inflight.delete(page));
+  inflight.set(page, job);
+  return job;
+}
+
+function stats() {
+  const rows = selectRatings.all();
+  const byRating = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  for (const r of rows) byRating[r.rating] = (byRating[r.rating] || 0) + 1;
+  const rated = rows.length;
+  return { total: surahs.length, rated, unrated: surahs.length - rated, byRating, percent: Math.round((rated / surahs.length) * 100) };
+}
+
+function surahList() {
+  const map = new Map(selectRatings.all().map((r) => [r.surah, r]));
+  return surahs.map((s) => {
+    const r = map.get(s.n);
+    return { ...s, rating: r ? r.rating : 0, updatedAt: r ? r.updated_at : null };
+  });
+}
+
+function sendJson(res, code, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': Buffer.byteLength(body),
+    'cache-control': 'no-store',
+  });
+  res.end(body);
+}
+
+function readBody(req, limit = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { reject(new Error('body too large')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (!chunks.length) return resolve({});
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+      catch (e) { reject(new Error('invalid JSON')); }
+    });
+    req.on('error', reject);
+  });
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+async function serveStatic(req, res, pathname) {
+  let rel = decodeURIComponent(pathname);
+  if (rel.endsWith('/')) rel += 'index.html';
+  const full = path.join(DIST, path.normalize(rel).replace(/^(\.\.[/\\])+/, ''));
+  if (!full.startsWith(DIST)) return false;
+  const st = await fsp.stat(full).catch(() => null);
+  if (st && st.isFile()) {
+    const ext = path.extname(full).toLowerCase();
+    const immutable = rel.startsWith('/assets/');
+    res.writeHead(200, {
+      'content-type': MIME[ext] || 'application/octet-stream',
+      'content-length': st.size,
+      'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+    });
+    if (req.method === 'HEAD') return res.end(), true;
+    fs.createReadStream(full).pipe(res);
+    return true;
+  }
+  return false;
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const pathname = url.pathname;
+
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
+  res.setHeader('x-frame-options', 'SAMEORIGIN');
+
+  try {
+    if (pathname === '/api/health') return sendJson(res, 200, { ok: true, pages: TOTAL_PAGES });
+
+    if (pathname === '/api/surahs' && req.method === 'GET') {
+      return sendJson(res, 200, { surahs: surahList(), stats: stats() });
+    }
+
+    if (pathname === '/api/stats' && req.method === 'GET') {
+      return sendJson(res, 200, stats());
+    }
+
+    const rateMatch = pathname.match(/^\/api\/ratings\/(\d{1,3})$/);
+    if (rateMatch && (req.method === 'PUT' || req.method === 'POST')) {
+      const n = Number(rateMatch[1]);
+      if (!(n >= 1 && n <= 114)) return sendJson(res, 400, { error: 'رقم السورة غير صحيح' });
+      const body = await readBody(req);
+      const rating = Number(body.rating);
+      if (!Number.isInteger(rating) || rating < 0 || rating > 5) {
+        return sendJson(res, 400, { error: 'التقييم لازم يكون من 0 لـ5' });
+      }
+      if (rating === 0) deleteRating.run(n);
+      else upsertRating.run(n, rating, new Date().toISOString());
+      const row = selectOne.get(n);
+      return sendJson(res, 200, { surah: n, rating: row ? row.rating : 0, updatedAt: row ? row.updated_at : null, stats: stats() });
+    }
+
+    if (pathname === '/api/export' && req.method === 'GET') {
+      return sendJson(res, 200, {
+        app: 'mutqan',
+        exportedAt: new Date().toISOString(),
+        ratings: selectRatings.all().map((r) => ({ surah: r.surah, rating: r.rating, updatedAt: r.updated_at })),
+      });
+    }
+
+    if (pathname === '/api/import' && req.method === 'POST') {
+      const body = await readBody(req, 256 * 1024);
+      const list = Array.isArray(body.ratings) ? body.ratings : [];
+      let applied = 0;
+      const now = new Date().toISOString();
+      for (const item of list) {
+        const n = Number(item && item.surah);
+        const rating = Number(item && item.rating);
+        if (!(n >= 1 && n <= 114)) continue;
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5) continue;
+        upsertRating.run(n, rating, now);
+        applied += 1;
+      }
+      return sendJson(res, 200, { imported: applied, stats: stats() });
+    }
+
+    const imgMatch = pathname.match(/^\/img\/(\d{1,3})$/);
+    if (imgMatch && (req.method === 'GET' || req.method === 'HEAD')) {
+      const page = Number(imgMatch[1]);
+      if (!(page >= 1 && page <= TOTAL_PAGES)) return sendJson(res, 404, { error: 'صفحة غير موجودة' });
+      const { buf, mime } = await getPage(page);
+      res.writeHead(200, {
+        'content-type': mime,
+        'content-length': buf.length,
+        'cache-control': 'public, max-age=2592000',
+        etag: `"p${page}-${buf.length}"`,
+      });
+      return res.end(req.method === 'HEAD' ? undefined : buf);
+    }
+
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      if (await serveStatic(req, res, pathname)) return;
+      // SPA fallback
+      const index = path.join(DIST, 'index.html');
+      const html = await fsp.readFile(index).catch(() => null);
+      if (html) {
+        res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-cache' });
+        return res.end(req.method === 'HEAD' ? undefined : html);
+      }
+      return sendJson(res, 404, { error: 'الواجهة مش مبنية. شغل npm run build' });
+    }
+
+    sendJson(res, 404, { error: 'not found' });
+  } catch (err) {
+    console.error('request failed', pathname, err.message);
+    if (!res.headersSent) sendJson(res, 502, { error: 'تعذر تحميل الصفحة دلوقتي، جرب تاني' });
+    else res.end();
+  }
+});
+
+initCache().then(() => {
+  server.listen(PORT, () => {
+    console.log(`Mutqan running on http://localhost:${PORT} (data: ${DATA_DIR})`);
+  });
+});

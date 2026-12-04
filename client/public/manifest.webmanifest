@@ -1,0 +1,14 @@
+{
+  "name": "مُتقَن — مصحف الحفظ",
+  "short_name": "مُتقَن",
+  "description": "صور صفحات المصحف مع تقييم حفظ من ١ لـ٥ لكل سورة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f1e4",
+  "theme_color": "#0b3d2a",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

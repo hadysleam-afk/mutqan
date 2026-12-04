@@ -1,0 +1,13 @@
+{
+  "name": "mutqan",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mutqan: Quran memorization tracker with surah pages and a 1-5 mastery rating",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "build": "npm --prefix client install --no-audit --no-fund && npm --prefix client run build",
+    "start": "node server/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT"
+}
