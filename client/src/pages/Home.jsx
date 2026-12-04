@@ -1,5 +1,6 @@
 import Foot from '../components/Foot.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
+import InstallHint from '../components/InstallHint.jsx';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Stars from '../components/Stars.jsx';
@@ -155,6 +156,7 @@ export default function Home() {
         ) : null}
 
         <section className="controls">
+          <div className="controls__row">
           <label className="search">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
@@ -168,6 +170,8 @@ export default function Home() {
               aria-label="ابحث باسم السورة أو رقمها"
             />
           </label>
+          <InstallHint />
+          </div>
           <div className="chips" role="tablist" aria-label="تصفية السور">
             {FILTERS.map((f) => (
               <button
