@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Stars from '../components/Stars.jsx';
+import PageNotes from '../components/PageNotes.jsx';
+import pageAyahMap from '../data/page-ayahs.json';
+import { hasNote, noteSummary } from '../lib/notes.js';
 import { useStore, lastSurah } from '../store.jsx';
 import { ar, pagesLabel, placeLabel, RATING_LABELS } from '../lib/format.js';
 
-function PageBlock({ page, rating, onRate, onOpen }) {
+function PageBlock({ page, rating, note, segments, onRate, onNote, onOpen }) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState('loading');
   const locked = rating === 10;
@@ -68,6 +71,13 @@ function PageBlock({ page, rating, onRate, onOpen }) {
       <div className="page__rate">
         <Stars value={rating} onChange={onRate} size="sm" />
       </div>
+
+      {rating > 0 && rating < 8 ? (
+        <PageNotes note={note} segments={segments} onChange={onNote} />
+      ) : null}
+      {rating > 0 && rating < 8 && hasNote(note) ? (
+        <p className="page__note-line">{noteSummary(note)}</p>
+      ) : null}
     </figure>
   );
 }
@@ -150,7 +160,7 @@ export default function SurahPage() {
   const { n } = useParams();
   const num = Number(n);
   const navigate = useNavigate();
-  const { surahs, pages: ratings, setPageRating } = useStore();
+  const { surahs, pages: ratings, notes, setPageRating, setPageNote } = useStore();
   const surah = surahs.find((s) => s.n === num);
   const [open, setOpen] = useState(0);
 
@@ -208,13 +218,21 @@ export default function SurahPage() {
         </div>
       </header>
 
+      <figure className="ayah">
+        <p className="ayah__text">يَا يَحْيَىٰ خُذِ الْكِتَابَ بِقُوَّةٍ</p>
+        <figcaption>سورة مريم · الآية ١٢</figcaption>
+      </figure>
+
       <main className="reader">
         {pages.map((page) => (
           <PageBlock
             key={page}
             page={page}
             rating={ratings[page] || 0}
+            note={notes[page] || null}
+            segments={pageAyahMap[page] || []}
             onRate={(value) => setPageRating(page, value)}
+            onNote={(value) => setPageNote(page, value)}
             onOpen={() => setOpen(page)}
           />
         ))}

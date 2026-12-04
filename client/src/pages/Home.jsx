@@ -83,6 +83,7 @@ export default function Home() {
           <div className="hero__copy">
             <p className="eyebrow">١١٤ سورة · ٦٠٤ صفحة</p>
             <h1>اعرف إيه اللي متقن، وإيه اللي محتاج مراجعة</h1>
+            <p className="tagline">قاوم بجد، الجنة تستاهل</p>
             <p className="hero__sub">
               صور صفحات المصحف، وتحت كل صفحة تقييم من ١ لـ١٠. الصفحة اللي تقييمها ١٠ تبقى مقفولة ومتقنة.
             </p>
@@ -253,6 +254,7 @@ export default function Home() {
           <p>
             صور المصحف: مصحف المدينة (٦٠٤ صفحة). تقييمك محفوظ على جهازك ده بس، وبيتنقل بين الأجهزة بالنسخة الاحتياطية.
           </p>
+          <p className="credit">صنع: هادي سليم</p>
         </footer>
       </main>
     </div>

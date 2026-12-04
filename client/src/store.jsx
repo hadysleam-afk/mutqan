@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import baseSurahs from './data/surahs.json';
 
 const PAGES_KEY = 'mutqan.pages.v1';
+const NOTES_KEY = 'qawem.notes.v1';
 const LAST_KEY = 'mutqan.last.v1';
 export const TOTAL_PAGES = 604;
 const StoreCtx = createContext(null);
@@ -27,9 +28,12 @@ export function StoreProvider({ children }) {
   // Progress never leaves the device: it lives in this browser's local
   // storage, and the server is only a reader for page images.
   const [pages, setPages] = useState(() => readLocal(PAGES_KEY, {}));
+  const [notes, setNotes] = useState(() => readLocal(NOTES_KEY, {}));
   const [ready, setReady] = useState(false);
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
 
   useEffect(() => {
     setReady(true);
@@ -47,12 +51,22 @@ export function StoreProvider({ children }) {
     writeLocal(PAGES_KEY, next);
   }, []);
 
+  const setPageNote = useCallback((page, note) => {
+    const next = { ...notesRef.current };
+    const empty = !note || (!(note.tags && note.tags.length) && !note.text);
+    if (empty) delete next[page];
+    else next[page] = note;
+    setNotes(next);
+    writeLocal(NOTES_KEY, next);
+  }, []);
+
   const exportData = useCallback(() => ({
     app: 'mutqan',
     exportedAt: new Date().toISOString(),
     pages: Object.entries(pagesRef.current)
       .filter(([, rating]) => rating > 0)
       .map(([page, rating]) => ({ page: Number(page), rating })),
+    notes: notesRef.current,
   }), []);
 
   const importData = useCallback((data) => {
@@ -79,6 +93,11 @@ export function StoreProvider({ children }) {
     }
     setPages(next);
     writeLocal(PAGES_KEY, next);
+    if (data && data.notes && typeof data.notes === 'object') {
+      const merged = { ...notesRef.current, ...data.notes };
+      setNotes(merged);
+      writeLocal(NOTES_KEY, merged);
+    }
     return applied;
   }, []);
 
@@ -140,8 +159,8 @@ export function StoreProvider({ children }) {
   }, [pages, surahs]);
 
   const value = useMemo(
-    () => ({ surahs, pages, stats, setPageRating, ready, reload, exportData, importData }),
-    [surahs, pages, stats, setPageRating, ready, reload, exportData, importData],
+    () => ({ surahs, pages, notes, stats, setPageRating, setPageNote, ready, reload, exportData, importData }),
+    [surahs, pages, notes, stats, setPageRating, setPageNote, ready, reload, exportData, importData],
   );
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
