@@ -4,6 +4,7 @@ import Stars from '../components/Stars.jsx';
 import PageNotes from '../components/PageNotes.jsx';
 import pageAyahMap from '../data/page-ayahs.json';
 import Foot from '../components/Foot.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 import { hasNote, noteSummary } from '../lib/notes.js';
 import { useStore, lastSurah } from '../store.jsx';
 import { ar, pagesLabel, placeLabel, RATING_LABELS } from '../lib/format.js';
@@ -202,9 +203,12 @@ export default function SurahPage() {
   return (
     <div className="app app--reader">
       <header className="reader-head">
-        <Link to="/" className="back">
-          <span aria-hidden="true">→</span> الرئيسية
-        </Link>
+        <div className="reader-head__left">
+          <ThemeToggle />
+          <Link to="/" className="back">
+            <span aria-hidden="true">→</span> الرئيسية
+          </Link>
+        </div>
         <div className="reader-title">
           <span className="medallion medallion--lg" aria-hidden="true">
             {ar(surah.n)}

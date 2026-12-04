@@ -1493,28 +1493,44 @@ html[dir='rtl'] .quarter__tick em {
   border-color: rgba(158, 208, 180, 0.28);
 }
 
-/* --- theme switch, one tap from anywhere --- */
+/* --- theme switch: sits where the «على جهازك» chip used to --- */
 .theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(18, 90, 61, 0.14);
+  background: var(--green-100);
+  color: var(--accent);
+  font-size: 11px;
+  font-family: inherit;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.theme-toggle--float {
   position: fixed;
   inset-block-start: calc(env(safe-area-inset-top, 0px) + 10px);
   inset-inline-start: 10px;
   z-index: 40;
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--accent-strong);
   box-shadow: var(--shadow-sm);
-  cursor: pointer;
-  opacity: 0.92;
+}
+.reader-head__left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-theme='dark'] .theme-toggle {
+  background: #1b2a23;
+  border-color: rgba(158, 208, 180, 0.22);
+  color: var(--accent);
 }
 .theme-toggle svg {
-  width: 20px;
-  height: 20px;
+  width: 15px;
+  height: 15px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;

@@ -1,4 +1,5 @@
 import Foot from '../components/Foot.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Stars from '../components/Stars.jsx';
@@ -72,9 +73,7 @@ export default function Home() {
             <span>من سلسلة قاوم</span>
           </div>
         </div>
-        <span className="sync-dot" title="تقييماتك محفوظة على جهازك بس، مش على السيرفر">
-          على جهازك
-        </span>
+        <ThemeToggle />
       </header>
 
       <main className="shell">

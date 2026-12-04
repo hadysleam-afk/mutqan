@@ -23,7 +23,7 @@ function apply(theme) {
 }
 
 // One tap to switch, remembered on the device, phone setting decides the first visit.
-export default function ThemeToggle() {
+export default function ThemeToggle({ placement = 'chip' }) {
   const [theme, setTheme] = useState(() => storedTheme() || systemTheme());
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export default function ThemeToggle() {
   return (
     <button
       type="button"
-      className="theme-toggle"
+      className={`theme-toggle theme-toggle--${placement}`}
       onClick={() => {
         setTheme(next);
         try {
