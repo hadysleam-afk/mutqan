@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Stars from '../components/Stars.jsx';
 import PageNotes from '../components/PageNotes.jsx';
 import pageAyahMap from '../data/page-ayahs.json';
+import ayahBanner from '../data/ayah-banner.json';
 import { hasNote, noteSummary } from '../lib/notes.js';
 import { useStore, lastSurah } from '../store.jsx';
 import { ar, pagesLabel, placeLabel, RATING_LABELS } from '../lib/format.js';
@@ -219,7 +220,7 @@ export default function SurahPage() {
       </header>
 
       <figure className="ayah">
-        <p className="ayah__text">يَا يَحْيَىٰ خُذِ الْكِتَابَ بِقُوَّةٍ</p>
+        <p className="ayah__text">{ayahBanner.line}</p>
         <figcaption>سورة مريم · الآية ١٢</figcaption>
       </figure>
 
