@@ -204,10 +204,10 @@ export default function SurahPage() {
     <div className="app app--reader">
       <header className="reader-head">
         <div className="reader-head__left">
-          <ThemeToggle />
           <Link to="/" className="back">
             <span aria-hidden="true">→</span> الرئيسية
           </Link>
+          <ThemeToggle />
         </div>
         <div className="reader-title">
           <span className="medallion medallion--lg" aria-hidden="true">
