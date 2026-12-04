@@ -3,14 +3,15 @@ import { Link } from 'react-router-dom';
 import Stars from '../components/Stars.jsx';
 import SurahCard from '../components/SurahCard.jsx';
 import { useStore, lastSurah } from '../store.jsx';
-import { ar, normalize, pagesLabel, RATING_LABELS } from '../lib/format.js';
+import { ar, BANDS, inBand, normalize, pagesLabel, RATING_LABELS, MAX_RATING } from '../lib/format.js';
 
 const FILTERS = [
   { key: 'all', label: 'الكل', test: () => true },
-  { key: '5', label: 'متقن', test: (s) => s.rating === 5 },
-  { key: '4', label: 'قريب من الإتقان', test: (s) => s.rating === 4 },
-  { key: '3', label: 'حافظها نص نص', test: (s) => s.rating === 3 },
-  { key: 'low', label: 'محتاج مراجعة', test: (s) => s.rating === 1 || s.rating === 2 },
+  ...BANDS.map((band) => ({
+    key: band.key,
+    label: band.label,
+    test: (s) => inBand(s.rating, band),
+  })),
   { key: '0', label: 'لسه ما بدأتش', test: (s) => s.rating === 0 },
 ];
 
@@ -40,6 +41,8 @@ export default function Home() {
 
   const ringLength = 2 * Math.PI * 52;
   const mastered = stats.byRating[5];
+  const percentLabel = `${ar(stats.memorisedPercent)}٪`;
+  const ajzaaLabel = ar(stats.ajzaa.toFixed(1));
 
   return (
     <div className="app">
@@ -66,10 +69,10 @@ export default function Home() {
             <p className="eyebrow">١١٤ سورة</p>
             <h1>اعرف إيه اللي متقن، وإيه اللي محتاج مراجعة</h1>
             <p className="hero__sub">
-              صور صفحات المصحف كاملة، وتحت كل سورة تقييم من ١ لـ٥ عشان تعرف موقعك في الحفظ من نظرة واحدة.
+              صور صفحات المصحف كاملة، وتحت كل سورة تقييم من ١ لـ١٠ عشان تعرف موقعك في الحفظ من نظرة واحدة.
             </p>
           </div>
-          <div className="ring" aria-label={`${mastered} سورة متقنة من ١١٤`}>
+          <div className="ring" aria-label={`حفظت ${stats.memorisedPercent}٪ من القرآن، حوالي ${stats.ajzaa} جزء`}>
             <svg viewBox="0 0 120 120" aria-hidden="true">
               <circle className="ring__bg" cx="60" cy="60" r="52" />
               <circle
@@ -77,32 +80,37 @@ export default function Home() {
                 cx="60"
                 cy="60"
                 r="52"
-                strokeDasharray={`${(mastered / 114) * ringLength} ${ringLength}`}
+                strokeDasharray={`${(stats.memorisedPercent / 100) * ringLength} ${ringLength}`}
                 transform="rotate(-90 60 60)"
               />
             </svg>
             <div className="ring__label">
-              <strong>{ar(mastered)}</strong>
-              <span>متقن</span>
+              <strong>{percentLabel}</strong>
+              <span>من القرآن</span>
             </div>
           </div>
         </section>
 
+        <p className="hero-note">
+          يعني حوالي <b>{ajzaaLabel}</b> جزء — {ar(stats.memorisedPages)} صفحة من {ar(stats.totalPages)}.
+          السور اللي مقيّمها ٨ لـ١٠ هي اللي بتتحسب.
+        </p>
+
         <section className="stats" aria-label="ملخص الحفظ">
           <div className="stat">
-            <b>{ar(mastered)}</b>
+            <b>{ar(stats.bands.mastered)}</b>
             <span>متقن</span>
           </div>
           <div className="stat">
-            <b>{ar(stats.byRating[4])}</b>
+            <b>{ar(stats.bands.near)}</b>
             <span>قريب من الإتقان</span>
           </div>
           <div className="stat">
-            <b>{ar(stats.byRating[3])}</b>
+            <b>{ar(stats.bands.half)}</b>
             <span>نص نص</span>
           </div>
           <div className="stat">
-            <b>{ar(stats.byRating[1] + stats.byRating[2])}</b>
+            <b>{ar(stats.bands.review)}</b>
             <span>محتاج مراجعة</span>
           </div>
           <div className="stat">
@@ -197,10 +205,12 @@ export default function Home() {
         <details className="legend">
           <summary>إيه معنى التقييم؟</summary>
           <ul>
-            {[5, 4, 3, 2, 1].map((i) => (
+            {Array.from({ length: MAX_RATING }, (_, k) => MAX_RATING - k).map((i) => (
               <li key={i}>
                 <Stars value={i} readOnly size="xs" />
-                <span>{RATING_LABELS[i]}</span>
+                <span>
+                  {ar(i)} — {RATING_LABELS[i]}
+                </span>
               </li>
             ))}
           </ul>

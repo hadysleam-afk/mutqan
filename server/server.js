@@ -7,6 +7,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { DatabaseSync } = require('node:sqlite');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -27,10 +28,26 @@ db.exec(`
   PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS ratings (
     surah INTEGER PRIMARY KEY CHECK (surah BETWEEN 1 AND 114),
-    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 10),
     updated_at TEXT NOT NULL
   );
 `);
+
+// Ratings moved from a 1-5 scale to 1-10: rescale anything stored earlier.
+const ratingsSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='ratings'").get();
+if (ratingsSql && /BETWEEN 1 AND 5/.test(ratingsSql.sql || '')) {
+  db.exec(`
+    ALTER TABLE ratings RENAME TO ratings_old;
+    CREATE TABLE ratings (
+      surah INTEGER PRIMARY KEY CHECK (surah BETWEEN 1 AND 114),
+      rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 10),
+      updated_at TEXT NOT NULL
+    );
+    INSERT INTO ratings (surah, rating, updated_at)
+      SELECT surah, MIN(rating * 2, 10), updated_at FROM ratings_old;
+    DROP TABLE ratings_old;
+  `);
+}
 
 const selectRatings = db.prepare('SELECT surah, rating, updated_at FROM ratings');
 const selectOne = db.prepare('SELECT rating, updated_at FROM ratings WHERE surah = ?');
@@ -42,13 +59,19 @@ const deleteRating = db.prepare('DELETE FROM ratings WHERE surah = ?');
 
 const pad3 = (n) => String(n).padStart(3, '0');
 
-// Upstream mirrors, tried in order. First one is the highest resolution set.
+// Page sources, tried in order. The first two are the official KFGQPC Madinah
+// mushaf (V4, 1441H) as vector pages: sharp at any zoom and small on the wire.
+// The rest are raster fallbacks of the same edition.
 const IMAGE_SOURCES = [
+  (p) => `https://cdn.jsdelivr.net/gh/quran-ws/quran-svg@main/mushafs/hafs/kfqc/svg/${pad3(p)}.svg`,
+  (p) => `https://raw.githubusercontent.com/quran-ws/quran-svg/main/mushafs/hafs/kfqc/svg/${pad3(p)}.svg`,
   (p) => `https://cdn.jsdelivr.net/gh/akram-seid/quran-hd-images@main/images/${pad3(p)}.jpg`,
-  (p) => `https://raw.githubusercontent.com/akram-seid/quran-hd-images/main/images/${pad3(p)}.jpg`,
-  (p) => `https://cdn.jsdelivr.net/gh/QuranHub/quran-pages-images@main/kfgqpc/hafs-wasat/${p}.jpg`,
   (p) => `https://cdn.jsdelivr.net/gh/tarekeldeeb/madina_images@w1024/w1024_page${pad3(p)}.png`,
 ];
+
+const gzip = (buf) => new Promise((resolve, reject) =>
+  zlib.gzip(buf, { level: 9 }, (err, out) => (err ? reject(err) : resolve(out))),
+);
 
 const inflight = new Map();
 let cacheBytes = 0;
@@ -80,6 +103,8 @@ async function evictIfNeeded() {
 }
 
 function sniffMime(buf) {
+  const head = buf.toString('utf8', 0, 200).trimStart();
+  if (head.startsWith('<?xml') || head.startsWith('<svg')) return 'image/svg+xml';
   if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8) return 'image/jpeg';
   if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'image/png';
   if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
@@ -234,8 +259,8 @@ const server = http.createServer(async (req, res) => {
       if (!(n >= 1 && n <= 114)) return sendJson(res, 400, { error: 'رقم السورة غير صحيح' });
       const body = await readBody(req);
       const rating = Number(body.rating);
-      if (!Number.isInteger(rating) || rating < 0 || rating > 5) {
-        return sendJson(res, 400, { error: 'التقييم لازم يكون من 0 لـ5' });
+      if (!Number.isInteger(rating) || rating < 0 || rating > 10) {
+        return sendJson(res, 400, { error: 'التقييم لازم يكون من 0 لـ10' });
       }
       if (rating === 0) deleteRating.run(n);
       else upsertRating.run(n, rating, new Date().toISOString());
@@ -260,7 +285,7 @@ const server = http.createServer(async (req, res) => {
         const n = Number(item && item.surah);
         const rating = Number(item && item.rating);
         if (!(n >= 1 && n <= 114)) continue;
-        if (!Number.isInteger(rating) || rating < 1 || rating > 5) continue;
+        if (!Number.isInteger(rating) || rating < 1 || rating > 10) continue;
         upsertRating.run(n, rating, now);
         applied += 1;
       }
@@ -272,6 +297,19 @@ const server = http.createServer(async (req, res) => {
       const page = Number(imgMatch[1]);
       if (!(page >= 1 && page <= TOTAL_PAGES)) return sendJson(res, 404, { error: 'صفحة غير موجودة' });
       const { buf, mime } = await getPage(page);
+      const wantsGzip = /gzip/.test(req.headers['accept-encoding'] || '');
+      if (mime === 'image/svg+xml' && wantsGzip) {
+        const gz = await gzip(buf);
+        res.writeHead(200, {
+          'content-type': mime,
+          'content-encoding': 'gzip',
+          'content-length': gz.length,
+          'cache-control': 'public, max-age=2592000',
+          'vary': 'Accept-Encoding',
+          etag: `"p${page}-gz-${buf.length}"`,
+        });
+        return res.end(req.method === 'HEAD' ? undefined : gz);
+      }
       res.writeHead(200, {
         'content-type': mime,
         'content-length': buf.length,

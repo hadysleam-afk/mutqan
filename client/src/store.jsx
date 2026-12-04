@@ -107,15 +107,44 @@ export function StoreProvider({ children }) {
   );
 
   const stats = useMemo(() => {
-    const byRating = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    for (const s of surahs) if (s.rating) byRating[s.rating] += 1;
+    const byRating = {};
+    for (let i = 1; i <= 10; i += 1) byRating[i] = 0;
+    for (const s of surahs) if (s.rating) byRating[s.rating] = (byRating[s.rating] || 0) + 1;
     const rated = surahs.filter((s) => s.rating > 0).length;
+
+    // Memorised share of the whole mushaf, weighted by pages: a surah rated
+    // 8 or more counts as memorised and carries all of its pages. Neighbouring
+    // surahs share their boundary page, so pages are counted once each.
+    const pageSpan = (s) => {
+      const out = [];
+      for (let p = s.from; p <= s.to; p += 1) out.push(p);
+      return out;
+    };
+    const allPages = new Set();
+    for (const s of surahs) for (const p of pageSpan(s)) allPages.add(p);
+    const memorisedPageSet = new Set();
+    for (const s of surahs) {
+      if (s.rating >= 8) for (const p of pageSpan(s)) memorisedPageSet.add(p);
+    }
+    const totalPages = allPages.size;
+    const memorisedPages = memorisedPageSet.size;
+    const memorisedPercent = (memorisedPages / totalPages) * 100;
     return {
       total: surahs.length,
       rated,
       unrated: surahs.length - rated,
       byRating,
-      percent: Math.round((byRating[5] / surahs.length) * 100),
+      percent: Math.round(((byRating[9] + byRating[10]) / surahs.length) * 100),
+      bands: {
+        mastered: byRating[9] + byRating[10],
+        near: byRating[7] + byRating[8],
+        half: byRating[5] + byRating[6],
+        review: byRating[1] + byRating[2] + byRating[3] + byRating[4],
+      },
+      totalPages,
+      memorisedPages,
+      memorisedPercent: Math.round(memorisedPercent),
+      ajzaa: Math.round((memorisedPercent / 100) * 30 * 10) / 10,
     };
   }, [surahs]);
 
