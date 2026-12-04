@@ -30,7 +30,7 @@ const STAGES = [
 ];
 
 export default function Home() {
-  const { surahs, stats, online, reload } = useStore();
+  const { surahs, stats, reload, exportData, importData } = useStore();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const continueSurah = useMemo(() => {
@@ -73,8 +73,8 @@ export default function Home() {
             <span>مصحف الحفظ والتقييم</span>
           </div>
         </div>
-        <span className={`sync-dot${online ? '' : ' is-off'}`} title={online ? 'متزامن مع السيرفر' : 'شغال من الذاكرة المحلية'}>
-          {online ? 'متزامن' : 'أوفلاين'}
+        <span className="sync-dot" title="تقييماتك محفوظة على جهازك بس، مش على السيرفر">
+          على جهازك
         </span>
       </header>
 
@@ -197,9 +197,21 @@ export default function Home() {
         <details className="legend">
           <summary>نسخة احتياطية من التقييمات</summary>
           <div className="backup">
-            <a className="btn" href="/api/export" download="mutqan-backup.json">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                const data = JSON.stringify(exportData(), null, 2);
+                const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `mutqan-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 2000);
+              }}
+            >
               نزّل نسخة
-            </a>
+            </button>
             <label className="btn">
               استورد نسخة
               <input
@@ -211,12 +223,8 @@ export default function Home() {
                   if (!file) return;
                   try {
                     const data = JSON.parse(await file.text());
-                    const res = await fetch('/api/import', {
-                      method: 'POST',
-                      headers: { 'content-type': 'application/json' },
-                      body: JSON.stringify(data),
-                    });
-                    if (!res.ok) throw new Error('import failed');
+                    const applied = importData(data);
+                    if (!applied) throw new Error('nothing imported');
                     await reload();
                   } catch {
                     alert('الملف مش واضح، جرب ملف النسخة الاحتياطية نفسه.');
@@ -243,7 +251,7 @@ export default function Home() {
 
         <footer className="foot">
           <p>
-            صور المصحف: مصحف المدينة (٦٠٤ صفحة). تقييمك بيتحفظ على السيرفر وبيتزامن مع أي جهاز تفتح منه.
+            صور المصحف: مصحف المدينة (٦٠٤ صفحة). تقييمك محفوظ على جهازك ده بس، وبيتنقل بين الأجهزة بالنسخة الاحتياطية.
           </p>
         </footer>
       </main>

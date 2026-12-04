@@ -8,7 +8,6 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const { DatabaseSync } = require('node:sqlite');
 
 const PORT = Number(process.env.PORT || 3000);
 const ROOT = __dirname;
@@ -16,86 +15,19 @@ const PROJECT = path.join(ROOT, '..');
 const DIST = path.join(PROJECT, 'client', 'dist');
 const DATA_DIR = process.env.DATA_DIR || path.join(PROJECT, 'data');
 const CACHE_DIR = path.join(DATA_DIR, 'pages');
-const DB_FILE = path.join(DATA_DIR, 'mutqan.db');
 const TOTAL_PAGES = 604;
 const CACHE_MAX_BYTES = Number(process.env.CACHE_MAX_MB || 400) * 1024 * 1024;
 
 const surahs = require('./data/surahs.json');
 
 fs.mkdirSync(CACHE_DIR, { recursive: true });
-const db = new DatabaseSync(DB_FILE);
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  CREATE TABLE IF NOT EXISTS ratings (
-    surah INTEGER PRIMARY KEY CHECK (surah BETWEEN 1 AND 114),
-    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 10),
-    updated_at TEXT NOT NULL
-  );
-`);
 
-// Ratings moved from a 1-5 scale to 1-10: rescale anything stored earlier.
-const ratingsSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='ratings'").get();
-if (ratingsSql && /BETWEEN 1 AND 5/.test(ratingsSql.sql || '')) {
-  db.exec(`
-    ALTER TABLE ratings RENAME TO ratings_old;
-    CREATE TABLE ratings (
-      surah INTEGER PRIMARY KEY CHECK (surah BETWEEN 1 AND 114),
-      rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 10),
-      updated_at TEXT NOT NULL
-    );
-    INSERT INTO ratings (surah, rating, updated_at)
-      SELECT surah, MIN(rating * 2, 10), updated_at FROM ratings_old;
-    DROP TABLE ratings_old;
-  `);
-}
-
-const selectRatings = db.prepare('SELECT surah, rating, updated_at FROM ratings');
-const selectOne = db.prepare('SELECT rating, updated_at FROM ratings WHERE surah = ?');
-const upsertRating = db.prepare(`
-  INSERT INTO ratings (surah, rating, updated_at) VALUES (?, ?, ?)
-  ON CONFLICT(surah) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at
-`);
-const deleteRating = db.prepare('DELETE FROM ratings WHERE surah = ?');
-
-// The unit the user rates is the page (1-604). A surah's rating is the average
-// of the pages that carry a rating, and the whole-Qur'an percentage counts the
-// pages rated 8 or more.
-db.exec(`
-  CREATE TABLE IF NOT EXISTS page_ratings (
-    page INTEGER PRIMARY KEY CHECK (page BETWEEN 1 AND 604),
-    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 10),
-    updated_at TEXT NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS meta (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-  );
-`);
-const selectPages = db.prepare('SELECT page, rating, updated_at FROM page_ratings ORDER BY page');
-const selectPageOne = db.prepare('SELECT rating, updated_at FROM page_ratings WHERE page = ?');
-const upsertPage = db.prepare(`
-  INSERT INTO page_ratings (page, rating, updated_at) VALUES (?, ?, ?)
-  ON CONFLICT(page) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at
-`);
-const deletePage = db.prepare('DELETE FROM page_ratings WHERE page = ?');
-const pagesInRange = db.prepare('SELECT rating FROM page_ratings WHERE page BETWEEN ? AND ?');
-
-// Surah-level ratings (the first model) spread across their pages, once.
-const migrated = db.prepare("SELECT value FROM meta WHERE key = 'pages_migrated'").get();
-if (!migrated) {
-  const byN = new Map(surahs.map((s) => [s.n, s]));
-  const now = new Date().toISOString();
-  let moved = 0;
-  for (const r of selectRatings.all()) {
-    const s = byN.get(r.surah);
-    if (!s) continue;
-    for (let p = s.from; p <= s.to; p += 1) {
-      upsertPage.run(p, r.rating, r.updated_at || now);
-      moved += 1;
-    }
-  }
-  db.prepare("INSERT INTO meta (key, value) VALUES ('pages_migrated', ?)").run(now);
-  if (moved) console.log(`migrated ${moved} surah ratings into page ratings`);
+// Older builds kept ratings in a server-side SQLite file, which meant every
+// visitor shared one set. Nothing reads it now; drop it if it is still around.
+for (const leftover of ['mutqan.db', 'mutqan.db-wal', 'mutqan.db-shm']) {
+  try {
+    fs.unlinkSync(path.join(DATA_DIR, leftover));
+  } catch { /* not there, which is the normal case */ }
 }
 
 const pad3 = (n) => String(n).padStart(3, '0');
@@ -207,42 +139,8 @@ async function getPage(page) {
   return job;
 }
 
-function stats() {
-  const rows = selectPages.all();
-  const byRating = {};
-  for (let i = 1; i <= 10; i += 1) byRating[i] = 0;
-  let memorised = 0;
-  let locked = 0;
-  for (const r of rows) {
-    byRating[r.rating] = (byRating[r.rating] || 0) + 1;
-    if (r.rating >= 8) memorised += 1;
-    if (r.rating === 10) locked += 1;
-  }
-  const percent = (memorised / TOTAL_PAGES) * 100;
-  return {
-    totalPages: TOTAL_PAGES,
-    ratedPages: rows.length,
-    memorisedPages: memorised,
-    lockedPages: locked,
-    byRating,
-    percent: Math.round(percent * 10) / 10,
-    ajzaa: Math.round((percent / 100) * 30 * 10) / 10,
-  };
-}
-
-function surahRating(s) {
-  const rows = pagesInRange.all(s.from, s.to);
-  if (!rows.length) return 0;
-  const sum = rows.reduce((a, r) => a + r.rating, 0);
-  return Math.round(sum / rows.length);
-}
-
 function surahList() {
-  return surahs.map((s) => {
-    const rows = pagesInRange.all(s.from, s.to);
-    const rating = rows.length ? Math.round(rows.reduce((a, r) => a + r.rating, 0) / rows.length) : 0;
-    return { ...s, rating, ratedPages: rows.length, pageCount: s.to - s.from + 1 };
-  });
+  return surahs.map((s) => ({ ...s, pageCount: s.to - s.from + 1 }));
 }
 
 function sendJson(res, code, obj) {
@@ -253,24 +151,6 @@ function sendJson(res, code, obj) {
     'cache-control': 'no-store',
   });
   res.end(body);
-}
-
-function readBody(req, limit = 64 * 1024) {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks = [];
-    req.on('data', (c) => {
-      size += c.length;
-      if (size > limit) { reject(new Error('body too large')); req.destroy(); return; }
-      chunks.push(c);
-    });
-    req.on('end', () => {
-      if (!chunks.length) return resolve({});
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
-      catch (e) { reject(new Error('invalid JSON')); }
-    });
-    req.on('error', reject);
-  });
 }
 
 const MIME = {
@@ -322,88 +202,15 @@ const server = http.createServer(async (req, res) => {
   try {
     if (pathname === '/api/health') return sendJson(res, 200, { ok: true, pages: TOTAL_PAGES });
 
+    // The reader serves page images and surah metadata. Ratings live only on
+    // the visitor's own device, so nothing here reads or writes anyone's progress.
     if (pathname === '/api/surahs' && req.method === 'GET') {
-      return sendJson(res, 200, { surahs: surahList(), stats: stats() });
+      return sendJson(res, 200, { surahs: surahList() });
     }
 
-    if (pathname === '/api/stats' && req.method === 'GET') {
-      return sendJson(res, 200, stats());
-    }
-
-    if (pathname === '/api/pages' && req.method === 'GET') {
-      return sendJson(res, 200, {
-        pages: selectPages.all().map((r) => ({ page: r.page, rating: r.rating, updatedAt: r.updated_at })),
-        stats: stats(),
-      });
-    }
-
-    const pageMatch = pathname.match(/^\/api\/pages\/(\d{1,3})$/);
-    if (pageMatch && (req.method === 'PUT' || req.method === 'POST')) {
-      const page = Number(pageMatch[1]);
-      if (!(page >= 1 && page <= TOTAL_PAGES)) return sendJson(res, 400, { error: 'رقم الصفحة غير صحيح' });
-      const body = await readBody(req);
-      const rating = Number(body.rating);
-      if (!Number.isInteger(rating) || rating < 0 || rating > 10) {
-        return sendJson(res, 400, { error: 'التقييم لازم يكون من 0 لـ10' });
-      }
-      if (rating === 0) deletePage.run(page);
-      else upsertPage.run(page, rating, new Date().toISOString());
-      const row = selectPageOne.get(page);
-      return sendJson(res, 200, {
-        page,
-        rating: row ? row.rating : 0,
-        updatedAt: row ? row.updated_at : null,
-        stats: stats(),
-      });
-    }
-
-    const rateMatch = pathname.match(/^\/api\/ratings\/(\d{1,3})$/);
-    if (rateMatch && (req.method === 'PUT' || req.method === 'POST')) {
-      const n = Number(rateMatch[1]);
-      if (!(n >= 1 && n <= 114)) return sendJson(res, 400, { error: 'رقم السورة غير صحيح' });
-      const body = await readBody(req);
-      const rating = Number(body.rating);
-      if (!Number.isInteger(rating) || rating < 0 || rating > 10) {
-        return sendJson(res, 400, { error: 'التقييم لازم يكون من 0 لـ10' });
-      }
-      if (rating === 0) deleteRating.run(n);
-      else upsertRating.run(n, rating, new Date().toISOString());
-      const row = selectOne.get(n);
-      return sendJson(res, 200, { surah: n, rating: row ? row.rating : 0, updatedAt: row ? row.updated_at : null, stats: stats() });
-    }
-
-    if (pathname === '/api/export' && req.method === 'GET') {
-      return sendJson(res, 200, {
-        app: 'mutqan',
-        exportedAt: new Date().toISOString(),
-        pages: selectPages.all().map((r) => ({ page: r.page, rating: r.rating, updatedAt: r.updated_at })),
-      });
-    }
-
-    if (pathname === '/api/import' && req.method === 'POST') {
-      const body = await readBody(req, 512 * 1024);
-      const now = new Date().toISOString();
-      let applied = 0;
-      for (const item of Array.isArray(body.pages) ? body.pages : []) {
-        const page = Number(item && item.page);
-        const rating = Number(item && item.rating);
-        if (!(page >= 1 && page <= TOTAL_PAGES)) continue;
-        if (!Number.isInteger(rating) || rating < 1 || rating > 10) continue;
-        upsertPage.run(page, rating, now);
-        applied += 1;
-      }
-      // Backups from the surah-rating version carry a surah number instead.
-      const byN = new Map(surahs.map((s) => [s.n, s]));
-      for (const item of Array.isArray(body.ratings) ? body.ratings : []) {
-        const s = byN.get(Number(item && item.surah));
-        const rating = Number(item && item.rating);
-        if (!s || !Number.isInteger(rating) || rating < 1 || rating > 10) continue;
-        for (let p = s.from; p <= s.to; p += 1) {
-          upsertPage.run(p, rating, now);
-          applied += 1;
-        }
-      }
-      return sendJson(res, 200, { imported: applied, stats: stats() });
+    // No API stores progress any more. Say so instead of serving the app shell.
+    if (pathname.startsWith('/api/')) {
+      return sendJson(res, 404, { error: 'مفيش API لكده. تقييماتك على جهازك بس.' });
     }
 
     const imgMatch = pathname.match(/^\/img\/(\d{1,3})$/);

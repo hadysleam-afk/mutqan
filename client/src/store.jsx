@@ -24,83 +24,63 @@ function writeLocal(key, value) {
 }
 
 export function StoreProvider({ children }) {
+  // Progress never leaves the device: it lives in this browser's local
+  // storage, and the server is only a reader for page images.
   const [pages, setPages] = useState(() => readLocal(PAGES_KEY, {}));
-  const [online, setOnline] = useState(true);
   const [ready, setReady] = useState(false);
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
 
-  const pushPage = useCallback(async (page, rating) => {
-    try {
-      const res = await fetch(`/api/pages/${page}`, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ rating }),
-      });
-      setOnline(res.ok);
-    } catch {
-      setOnline(false);
-    }
+  useEffect(() => {
+    setReady(true);
   }, []);
 
   const reload = useCallback(async () => {
-    try {
-      const res = await fetch('/api/pages', { cache: 'no-store' });
-      if (!res.ok) throw new Error('offline');
-      const data = await res.json();
-      const server = {};
-      for (const p of data.pages || []) if (p.rating) server[p.page] = p.rating;
-      setPages(server);
-      writeLocal(PAGES_KEY, server);
-      setOnline(true);
-    } catch {
-      setOnline(false);
-    }
+    setPages(readLocal(PAGES_KEY, {}));
   }, []);
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const res = await fetch('/api/pages', { cache: 'no-store' });
-        if (!res.ok) throw new Error('offline');
-        const data = await res.json();
-        if (!alive) return;
-        const server = {};
-        for (const p of data.pages || []) if (p.rating) server[p.page] = p.rating;
-        const local = readLocal(PAGES_KEY, {});
-        // The device keeps the newest choice; anything the server has and the
-        // device does not is pulled down, anything the device has and the
-        // server does not is pushed up.
-        const merged = { ...server, ...local };
-        setPages(merged);
-        writeLocal(PAGES_KEY, merged);
-        setOnline(true);
-        for (const [key, value] of Object.entries(merged)) {
-          if (server[key] !== value) pushPage(Number(key), value);
-        }
-      } catch {
-        if (alive) setOnline(false);
-      } finally {
-        if (alive) setReady(true);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [pushPage]);
+  const setPageRating = useCallback((page, rating) => {
+    const next = { ...pagesRef.current };
+    if (rating > 0) next[page] = rating;
+    else delete next[page];
+    setPages(next);
+    writeLocal(PAGES_KEY, next);
+  }, []);
 
-  const setPageRating = useCallback(
-    (page, rating) => {
-      const next = { ...pagesRef.current };
-      if (rating > 0) next[page] = rating;
-      else delete next[page];
-      setPages(next);
-      writeLocal(PAGES_KEY, next);
-      pushPage(page, rating > 0 ? rating : 0);
-    },
-    [pushPage],
-  );
+  const exportData = useCallback(() => ({
+    app: 'mutqan',
+    exportedAt: new Date().toISOString(),
+    pages: Object.entries(pagesRef.current)
+      .filter(([, rating]) => rating > 0)
+      .map(([page, rating]) => ({ page: Number(page), rating })),
+  }), []);
+
+  const importData = useCallback((data) => {
+    const next = { ...pagesRef.current };
+    let applied = 0;
+    for (const item of Array.isArray(data && data.pages) ? data.pages : []) {
+      const page = Number(item && item.page);
+      const rating = Number(item && item.rating);
+      if (!(page >= 1 && page <= TOTAL_PAGES)) continue;
+      if (!Number.isInteger(rating) || rating < 1 || rating > 10) continue;
+      next[page] = rating;
+      applied += 1;
+    }
+    // Backups from the surah-rating version carry a surah number instead.
+    const byN = new Map(baseSurahs.map((s) => [s.n, s]));
+    for (const item of Array.isArray(data && data.ratings) ? data.ratings : []) {
+      const s = byN.get(Number(item && item.surah));
+      const rating = Number(item && item.rating);
+      if (!s || !Number.isInteger(rating) || rating < 1 || rating > 10) continue;
+      for (let p = s.from; p <= s.to; p += 1) {
+        next[p] = rating;
+        applied += 1;
+      }
+    }
+    setPages(next);
+    writeLocal(PAGES_KEY, next);
+    return applied;
+  }, []);
 
   // A surah carries the average of the pages that have a rating.
   const surahs = useMemo(
@@ -160,8 +140,8 @@ export function StoreProvider({ children }) {
   }, [pages, surahs]);
 
   const value = useMemo(
-    () => ({ surahs, pages, stats, setPageRating, online, ready, reload }),
-    [surahs, pages, stats, setPageRating, online, ready, reload],
+    () => ({ surahs, pages, stats, setPageRating, ready, reload, exportData, importData }),
+    [surahs, pages, stats, setPageRating, ready, reload, exportData, importData],
   );
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
