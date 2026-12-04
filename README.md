@@ -1,6 +1,6 @@
 # مُتقَن — Mutqan
 
-مصحف للحفظ: كل سورة بصور صفحاتها من مصحف المدينة (٦٠٤ صفحة)، وتحت كل سورة تقييم من ١ لـ٥.
+مصحف للحفظ: كل سورة بصور صفحاتها من مصحف المدينة (٦٠٤ صفحة)، وتحت كل سورة تقييم من ١ لـ١٠، ونسبة ما حفظته من القرآن.
 
 A Qur'an memorization tracker: all 114 surahs with their mushaf page images and a 1-5 mastery rating per surah.
 
