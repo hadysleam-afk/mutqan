@@ -9,6 +9,14 @@ import { hasNote, noteSummary } from '../lib/notes.js';
 import { useStore, lastSurah } from '../store.jsx';
 import { ar, pagesLabel, placeLabel, RATING_LABELS } from '../lib/format.js';
 
+
+const JUZ_START = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
+function juzOf(page) {
+  let juz = 1;
+  for (let i = 0; i < JUZ_START.length; i += 1) if (page >= JUZ_START[i]) juz = i + 1;
+  return juz;
+}
+
 function PageBlock({ page, rating, note, segments, onRate, onNote, onOpen }) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState('loading');
@@ -16,6 +24,12 @@ function PageBlock({ page, rating, note, segments, onRate, onNote, onOpen }) {
 
   return (
     <figure className={`page${locked ? ' is-locked' : ''}`}>
+      <div className="page-frame">
+        <div className="page-banner">
+          <span className="pb-juz">الجزء {ar(juzOf(page))}</span>
+          <span className="pb-page">{ar(page)}</span>
+        </div>
+        <div className="page-sheet">
       <button type="button" className="page__open" onClick={onOpen} aria-label={`افتح صفحة ${page} بالحجم الكامل`}>
         {state !== 'error' ? (
           <img
@@ -54,6 +68,8 @@ function PageBlock({ page, rating, note, segments, onRate, onNote, onOpen }) {
           </span>
         ) : null}
       </button>
+        </div>
+      </div>
 
       <figcaption className="page__foot">
         <span className="page__num">صفحة {ar(page)}</span>
@@ -209,6 +225,10 @@ export default function SurahPage() {
           </Link>
           <ThemeToggle />
         </div>
+        <span className="signature">
+          <span className="sig-name">هادي سليم</span>
+          <span className="sig-ayah">يَا يَحْيَىٰ خُذِ الْكِتَابَ بِقُوَّةٍ</span>
+        </span>
         <div className="reader-title">
           <span className="medallion medallion--lg" aria-hidden="true">
             {ar(surah.n)}

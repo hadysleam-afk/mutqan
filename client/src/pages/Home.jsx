@@ -1,6 +1,7 @@
 import Foot from '../components/Foot.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import InstallHint from '../components/InstallHint.jsx';
+import BrandMark from '../components/BrandMark.jsx';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Stars from '../components/Stars.jsx';
@@ -67,14 +68,20 @@ export default function Home() {
       <header className="topbar">
         <div className="brand">
           <span className="brand__mark" aria-hidden="true">
-            <img src="/brand-mark.png" alt="" width="38" height="38" />
+            <BrandMark size={36} />
           </span>
           <div className="brand__text">
             <strong>قاوم بجد</strong>
-            <span>من سلسلة قاوم</span>
+            <span>الجنة تستاهل</span>
           </div>
         </div>
-        <ThemeToggle />
+        <div className="header-side">
+          <span className="signature">
+            <span className="sig-name">هادي سليم</span>
+            <span className="sig-ayah">يَا يَحْيَىٰ خُذِ الْكِتَابَ بِقُوَّةٍ</span>
+          </span>
+          <ThemeToggle />
+        </div>
       </header>
 
       <main className="shell">

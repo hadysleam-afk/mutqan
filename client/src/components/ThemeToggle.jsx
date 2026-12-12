@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 
 const KEY = 'qawem.theme';
 
+// The app opens dark, like v2; the toggle remembers a switch to light.
 function systemTheme() {
-  if (typeof window === 'undefined' || !window.matchMedia) return 'light';
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return 'dark';
 }
 
 function storedTheme() {
@@ -19,7 +19,7 @@ function storedTheme() {
 function apply(theme) {
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0e1512' : '#0b3d2a');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0d2b22' : '#f6f1e6');
 }
 
 // One tap to switch, remembered on the device, phone setting decides the first visit.

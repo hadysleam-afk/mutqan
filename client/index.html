@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>قاوم بجد — مصحف الحفظ والتقييم</title>
     <meta name="description" content="قاوم بجد: مصحف بصور صفحاته، مع تقييم من ١ لـ١٠ لكل صفحة، ونسبة ما حفظته من القرآن." />
-    <meta name="theme-color" content="#0b3d2a" />
+    <meta name="theme-color" content="#0d2b22" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="قاوم بجد" />
@@ -17,10 +17,10 @@
       (function () {
         try {
           var saved = localStorage.getItem('qawem.theme');
-          var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+          var dark = saved ? saved === 'dark' : true;
           document.documentElement.dataset.theme = dark ? 'dark' : 'light';
           var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.setAttribute('content', dark ? '#0e1512' : '#0b3d2a');
+          if (m) m.setAttribute('content', dark ? '#0d2b22' : '#f6f1e6');
         } catch (e) {}
       })();
     </script>
