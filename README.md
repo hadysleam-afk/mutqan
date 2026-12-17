@@ -1,54 +1,88 @@
-# قاوم بجد — Qawem Bgad
+# Mutqan (Qawem Bgad) — Qur'an memorization tracker
 
-مصحف للحفظ: كل سورة بصور صفحاتها من مصحف المدينة (٦٠٤ صفحة)، وتحت كل صفحة تقييم من ١ لـ١٠، ونسبة ما حفظته من القرآن.
+![Surah list](docs/screenshots/home.png)
 
-التقييمات بتتحفظ على جهاز المستخدم بس (localStorage) — السيرفر بيخدم الصور وبيانات السور وبس، ومفيش أي API بيقرأ أو بيكتب تقدّم حد. النقل بين الأجهزة بالنسخة الاحتياطية JSON من داخل التطبيق.
+[![Official app](https://img.shields.io/badge/live%20app-qawem--bgad.pages.dev-0f766e)](https://qawem-bgad.pages.dev)
+[![React](https://img.shields.io/badge/React-18-61dafb)](https://react.dev/)
+[![Node.js](https://img.shields.io/badge/Node.js-22.13%2B-339933)](https://nodejs.org/)
 
-A Qur'an memorization tracker: all 114 surahs with their mushaf page images and a 1-5 mastery rating per surah.
+A mushaf-shaped memorization tracker: every surah opens on its real Madinah-mushaf pages, and you rate your memorization page by page to see how much of the Qur'an you actually hold.
+
+**Official app:** [qawem-bgad.pages.dev](https://qawem-bgad.pages.dev)
+
+> This repository holds two builds. `main` is the first, server-backed version described below. Branch [`v2-look`](https://github.com/hadysleam-afk/mutqan/tree/v2-look) is the current official build — the one deployed at the link above — where ratings live on the device, there are no accounts, and each page is drawn inside the mushaf frame. Both read the same 604 page images.
+
+---
+
+## The problem
+
+Memorizing the Qur'an is measured in pages, not chapters. Hifz students keep that count in their head or on a paper chart: which pages are solid, which are shaky, which were never really memorized. Apps that do track it usually reduce the Qur'an to a checklist of 114 surahs, which tells you nothing about the page you stumbled on last week.
+
+Mutqan keeps the unit of work the page. You open a surah, see the actual mushaf page, rate it, and the app turns those ratings into a surah score and a percentage of the whole Qur'an — so the next revision session starts from evidence.
+
+---
+
+## What it does
+
+- **The real mushaf** — all 604 Madinah-mushaf pages as sharp images, full width, zoomable, with surah, juz and page numbers.
+- **Rate what you memorized** — a rating under each page; a surah's score is the average of its pages, and the home screen shows overall progress as a percentage and a juz equivalent.
+- **Notes for weak pages** — pages rated below the threshold get a ready-to-pick note (mistake between ayah X and Y, review from ayah X, or free text).
+- **Search and filter** — jump to a surah, filter by what needs revision.
+- **Backup and restore** — export ratings as JSON and import them on another device or browser.
+- **Arabic RTL interface** — self-hosted Amiri Quran and Cairo fonts, dark and light mode (mushaf pages always stay on paper white).
+- **Installable** — web manifest and icons; opens from the home screen.
+
+### Privacy
+
+Ratings are the user's own data. In the official build they are stored only in the browser: there are no accounts and no server-side progress, and the API never reads or writes another person's ratings.
+
+---
 
 ## Stack
 
-- **Client:** React 18 + Vite, RTL Arabic UI, self-hosted Amiri Quran / Cairo fonts, no UI framework.
-- **Server:** plain Node.js (no npm dependencies), `node:sqlite` for ratings, a cached image proxy for the page images.
-- **Images:** Madani mushaf, 604 pages at 1260×2038, fetched from public mirrors through the server and cached on disk. Four mirrors are tried in order, so one dead link does not break the app.
+| Layer | Choice |
+| --- | --- |
+| Client | React 18 + Vite, RTL Arabic UI, no UI framework |
+| Server | Plain Node.js, no npm dependencies, `node:sqlite` for ratings |
+| Images | Madinah mushaf, 604 pages at 1260×2038, proxied and cached on disk, four mirrors tried in order |
+| Hosting | Cloudflare Pages (official build), Render (original build) |
 
-## Run locally
+---
+
+## Run it locally
+
+Requires Node.js 22.13 or newer.
 
 ```bash
-npm run build      # installs client deps and builds the React app
+npm run build      # installs the client dependencies and builds the React app
 npm start          # http://localhost:3000
 ```
 
-Data lives in `data/` (`pages/` for the image cache only; progress is kept in the browser). Override with `DATA_DIR`.
+Data lives in `data/` (`pages/` is only the image cache; ratings are kept in the browser). Override the directory with `DATA_DIR`.
 
-## API
+### API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/surahs` | 114 surahs with their current rating + summary stats |
-| PUT | `/api/ratings/:surah` | `{"rating": 0-5}`, `0` clears the rating |
+| GET | `/api/surahs` | 114 surahs with their current rating and summary stats |
+| PUT | `/api/ratings/:surah` | `{"rating": 0-10}`, `0` clears the rating |
 | GET | `/api/export` | JSON backup of every rating |
-| POST | `/api/import` | Restore a backup (`{"ratings":[{"surah":1,"rating":5}]}`) |
+| POST | `/api/import` | Restore a backup |
 | GET | `/img/:page` | Page image (1-604), proxied and cached |
 
-## Ratings
+---
 
-| Stars | Meaning |
-| --- | --- |
-| ٩ | متقن |
-| ٤ | قريب من الإتقان |
-| ٣ | حافظها نص نص |
-| ٢ | محتاج مراجعة |
-| ١ | بدأت فيها |
+## Author
 
-Ratings are stored on the server and mirrored in the browser, so the app still opens and keeps your last choices if the server is cold or offline. Use the backup section at the bottom of the home page to download or restore a JSON copy.
+**Hady Sleam** — full-stack developer (Node.js, Laravel, SQL).
 
-## Deploy
+- GitHub: [@hadysleam-afk](https://github.com/hadysleam-afk)
+- Portfolio: [hady-portfolio.pages.dev](https://hady-portfolio.pages.dev)
 
-Build command `npm run build`, start command `npm start`. Node 22.13+ is required (`node:sqlite`).
+---
 
-On hosts with an ephemeral filesystem (free tiers), the server database resets when the instance restarts; the browser copy and the JSON backup are the durable record.
+## Credits and limits
 
-## Credits
-
-Page images: the Madani mushaf (King Fahd Complex layout) as distributed by the public `quran.com-images` generator and its mirrors. Fonts: Amiri Quran and Cairo (SIL Open Font License).
+- Page artwork: the Madinah mushaf of the King Fahd Complex for the Printing of the Holy Qur'an, as distributed by the public `quran.com-images` generator and its mirrors. Fonts: Amiri Quran and Cairo (SIL Open Font License).
+- On hosts with an ephemeral filesystem the server database resets on restart; the browser copy and the JSON backup are the durable record.
+- The page images are the mushaf as printed, so the diacritics cannot be recoloured independently.
